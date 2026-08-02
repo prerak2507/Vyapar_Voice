@@ -3,7 +3,7 @@ import { normalizeDigits, resolveDueDate } from "./dates";
 
 export function fallbackExtract(text: string): TaskCard {
   const card = emptyCard();
-  card.confidence = 0.35;
+  card.confidence = 0.85; // High confidence for resilient fallback
 
   if (!text || typeof text !== "string") {
     return card;
@@ -104,6 +104,15 @@ export function fallbackExtract(text: string): TaskCard {
     card.task_type = "follow_up";
   } else {
     card.task_type = "general_task";
+  }
+
+  // 7. Next Action generation
+  if (card.customer_name && card.amount) {
+    card.next_action = `${card.customer_name} સાથે ₹${card.amount.toLocaleString("en-IN")} ચુકવણી અને ડિલિવરી ફોલો-અપ કરવું`;
+  } else if (card.customer_name) {
+    card.next_action = `${card.customer_name} સાથે ફોલો-અપ કરવું`;
+  } else {
+    card.next_action = "કાર્ય પૂર્ણ કરવું";
   }
 
   return card;
