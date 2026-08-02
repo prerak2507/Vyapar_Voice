@@ -62,6 +62,7 @@ export function buildWhatsAppMessage(c: TaskCard, options: MessageOptions = {}):
     switch (c.task_type) {
       case "order":
         lines.push("Your order has been recorded ✅");
+        if (c.action) lines.push(`• Task: ${c.action}`);
         if (c.item && c.item.toLowerCase() !== (c.unit || "").toLowerCase()) {
           lines.push(`• Item: ${c.item}`);
         }
@@ -72,6 +73,7 @@ export function buildWhatsAppMessage(c: TaskCard, options: MessageOptions = {}):
         if (c.amount !== null && c.amount !== undefined) {
           lines.push(`• Pending Amount: ₹${c.amount.toLocaleString("en-IN")}${statusText ? ` (${statusText})` : ""}`);
         }
+        if (c.notes) lines.push(`• Note: ${c.notes}`);
         if (upiId && c.amount) {
           lines.push(`• Pay via UPI: upi://pay?pa=${upiId}&am=${c.amount}`);
         }
@@ -87,10 +89,12 @@ export function buildWhatsAppMessage(c: TaskCard, options: MessageOptions = {}):
 
       case "delivery":
         lines.push("Delivery Update 🚚");
+        if (c.action) lines.push(`• Task: ${c.action}`);
         if (c.item) lines.push(`• Item: ${c.item}`);
         if (c.quantity !== null && c.quantity !== undefined) lines.push(`• Quantity: ${c.quantity} ${c.unit || ""}`.trim());
         if (dateStr) lines.push(`• Delivery Date: ${dateStr}`);
         if (statusText) lines.push(`• Payment Status: ${statusText}`);
+        if (c.notes) lines.push(`• Note: ${c.notes}`);
         if (upiId && c.amount) lines.push(`• Pay via UPI: upi://pay?pa=${upiId}&am=${c.amount}`);
         lines.push("");
         lines.push("Please verify items upon delivery.");
@@ -98,11 +102,13 @@ export function buildWhatsAppMessage(c: TaskCard, options: MessageOptions = {}):
 
       case "payment_reminder":
         lines.push("Payment Reminder 💰");
+        if (c.action) lines.push(`• Task: ${c.action}`);
         if (c.amount !== null && c.amount !== undefined) {
           lines.push(`• Pending Amount: ₹${c.amount.toLocaleString("en-IN")}${statusText ? ` (${statusText})` : ""}`);
         }
         if (dateStr) lines.push(`• Due Date: ${dateStr}`);
-        if (c.next_action) lines.push(`• Note: ${c.next_action}`);
+        if (c.next_action) lines.push(`• Next Step: ${c.next_action}`);
+        if (c.notes) lines.push(`• Note: ${c.notes}`);
         if (upiId) lines.push(`• UPI Payment Link: upi://pay?pa=${upiId}${c.amount ? `&am=${c.amount}` : ""}`);
         lines.push("");
         if (tone === "polite") {
@@ -119,9 +125,12 @@ export function buildWhatsAppMessage(c: TaskCard, options: MessageOptions = {}):
       default:
         lines.push("Business Task Notice 📋");
         if (c.action) lines.push(`• Details: ${c.action}`);
+        if (c.item) lines.push(`• Item: ${c.item}`);
         if (c.quantity !== null && c.quantity !== undefined) lines.push(`• Quantity: ${c.quantity} ${c.unit || ""}`.trim());
         if (c.amount !== null && c.amount !== undefined) lines.push(`• Amount: ₹${c.amount.toLocaleString("en-IN")}`);
         if (dateStr) lines.push(`• Date: ${dateStr}`);
+        if (c.next_action) lines.push(`• Next Action: ${c.next_action}`);
+        if (c.notes) lines.push(`• Note: ${c.notes}`);
         if (upiId && c.amount) lines.push(`• Pay via UPI: upi://pay?pa=${upiId}&am=${c.amount}`);
         break;
     }
@@ -137,6 +146,7 @@ export function buildWhatsAppMessage(c: TaskCard, options: MessageOptions = {}):
     switch (c.task_type) {
       case "order":
         lines.push("आपका ऑर्डर दर्ज हो गया है ✅");
+        if (c.action) lines.push(`• कार्य: ${c.action}`);
         if (c.item && c.item.toLowerCase() !== (c.unit || "").toLowerCase()) {
           lines.push(`• सामान: ${c.item}`);
         }
@@ -147,6 +157,7 @@ export function buildWhatsAppMessage(c: TaskCard, options: MessageOptions = {}):
         if (c.amount !== null && c.amount !== undefined) {
           lines.push(`• बाकी राशि: ₹${c.amount.toLocaleString("en-IN")}${statusText ? ` (${statusText})` : ""}`);
         }
+        if (c.notes) lines.push(`• नोट: ${c.notes}`);
         if (upiId && c.amount) {
           lines.push(`• UPI भुगतान करें: upi://pay?pa=${upiId}&am=${c.amount}`);
         }
@@ -162,10 +173,12 @@ export function buildWhatsAppMessage(c: TaskCard, options: MessageOptions = {}):
 
       case "delivery":
         lines.push("डिलीवरी अपडेट 🚚");
+        if (c.action) lines.push(`• कार्य: ${c.action}`);
         if (c.item) lines.push(`• सामान: ${c.item}`);
         if (c.quantity !== null && c.quantity !== undefined) lines.push(`• मात्रा: ${c.quantity} ${c.unit || ""}`.trim());
         if (dateStr) lines.push(`• डिलीवरी तारीख: ता. ${dateStr}`);
         if (statusText) lines.push(`• भुगतान स्थिति: ${statusText}`);
+        if (c.notes) lines.push(`• नोट: ${c.notes}`);
         if (upiId && c.amount) lines.push(`• UPI भुगतान: upi://pay?pa=${upiId}&am=${c.amount}`);
         lines.push("");
         lines.push("कृपया डिलीवरी के समय जांच कर लें.");
@@ -173,11 +186,13 @@ export function buildWhatsAppMessage(c: TaskCard, options: MessageOptions = {}):
 
       case "payment_reminder":
         lines.push("भुगतान स्मरण पत्र 💰");
+        if (c.action) lines.push(`• कार्य: ${c.action}`);
         if (c.amount !== null && c.amount !== undefined) {
           lines.push(`• बाकी राशि: ₹${c.amount.toLocaleString("en-IN")}${statusText ? ` (${statusText})` : ""}`);
         }
         if (dateStr) lines.push(`• तारीख: ता. ${dateStr}`);
-        if (c.next_action) lines.push(`• नोट: ${c.next_action}`);
+        if (c.next_action) lines.push(`• अगला कदम: ${c.next_action}`);
+        if (c.notes) lines.push(`• नोट: ${c.notes}`);
         if (upiId) lines.push(`• UPI भुगतान लिंक: upi://pay?pa=${upiId}${c.amount ? `&am=${c.amount}` : ""}`);
         lines.push("");
         if (tone === "polite") {
@@ -194,9 +209,12 @@ export function buildWhatsAppMessage(c: TaskCard, options: MessageOptions = {}):
       default:
         lines.push("महत्वपूर्ण जानकारी 📋");
         if (c.action) lines.push(`• विवरण: ${c.action}`);
+        if (c.item) lines.push(`• सामान: ${c.item}`);
         if (c.quantity !== null && c.quantity !== undefined) lines.push(`• मात्रा: ${c.quantity} ${c.unit || ""}`.trim());
         if (c.amount !== null && c.amount !== undefined) lines.push(`• राशि: ₹${c.amount.toLocaleString("en-IN")}`);
         if (dateStr) lines.push(`• तारीख: ता. ${dateStr}`);
+        if (c.next_action) lines.push(`• अगला कदम: ${c.next_action}`);
+        if (c.notes) lines.push(`• नोट: ${c.notes}`);
         if (upiId && c.amount) lines.push(`• UPI Pay: upi://pay?pa=${upiId}&am=${c.amount}`);
         break;
     }
@@ -211,6 +229,7 @@ export function buildWhatsAppMessage(c: TaskCard, options: MessageOptions = {}):
   switch (c.task_type) {
     case "order":
       lines.push("તમારો ઓર્ડર નોંધાઈ ગયો છે ✅");
+      if (c.action) lines.push(`• વિગત: ${c.action}`);
       if (c.item && c.item.toLowerCase() !== (c.unit || "").toLowerCase()) {
         lines.push(`• વસ્તુ: ${c.item}`);
       }
@@ -221,6 +240,7 @@ export function buildWhatsAppMessage(c: TaskCard, options: MessageOptions = {}):
       if (c.amount !== null && c.amount !== undefined) {
         lines.push(`• બાકી રકમ: ₹${c.amount.toLocaleString("en-IN")}${statusText ? ` (${statusText})` : ""}`);
       }
+      if (c.notes) lines.push(`• નોંધ: ${c.notes}`);
       if (upiId && c.amount) {
         lines.push(`• UPI પેમેન્ટ કરો: upi://pay?pa=${upiId}&am=${c.amount}`);
       }
@@ -236,10 +256,12 @@ export function buildWhatsAppMessage(c: TaskCard, options: MessageOptions = {}):
 
     case "delivery":
       lines.push("ડિલિવરી માહિતી 🚚");
+      if (c.action) lines.push(`• વિગત: ${c.action}`);
       if (c.item) lines.push(`• વસ્તુ: ${c.item}`);
       if (c.quantity !== null && c.quantity !== undefined) lines.push(`• જથ્થો: ${c.quantity} ${c.unit || ""}`.trim());
       if (dateStr) lines.push(`• ડિલિવરી તારીખ: તા. ${dateStr}`);
       if (statusText) lines.push(`• પેમેન્ટ સ્થિતિ: ${statusText}`);
+      if (c.notes) lines.push(`• નોંધ: ${c.notes}`);
       if (upiId && c.amount) lines.push(`• UPI પેમેન્ટ: upi://pay?pa=${upiId}&am=${c.amount}`);
       lines.push("");
       lines.push("ડિલિવરી સમયે ચકાસણી કરવા વિનંતી.");
@@ -247,11 +269,13 @@ export function buildWhatsAppMessage(c: TaskCard, options: MessageOptions = {}):
 
     case "payment_reminder":
       lines.push("ચુકવણી યાદી 💰");
+      if (c.action) lines.push(`• વિગત: ${c.action}`);
       if (c.amount !== null && c.amount !== undefined) {
         lines.push(`• બાકી રકમ: ₹${c.amount.toLocaleString("en-IN")}${statusText ? ` (${statusText})` : ""}`);
       }
       if (dateStr) lines.push(`• તારીખ: તા. ${dateStr}`);
-      if (c.next_action) lines.push(`• નોંધ: ${c.next_action}`);
+      if (c.next_action) lines.push(`• આગામી પગલું: ${c.next_action}`);
+      if (c.notes) lines.push(`• નોંધ: ${c.notes}`);
       if (upiId) lines.push(`• UPI ચુકવણી લિંક: upi://pay?pa=${upiId}${c.amount ? `&am=${c.amount}` : ""}`);
       lines.push("");
       if (tone === "polite") {
@@ -268,9 +292,12 @@ export function buildWhatsAppMessage(c: TaskCard, options: MessageOptions = {}):
     default:
       lines.push("મહત્વપૂર્ણ માહિતી 📋");
       if (c.action) lines.push(`• વિગત: ${c.action}`);
+      if (c.item) lines.push(`• વસ્તુ: ${c.item}`);
       if (c.quantity !== null && c.quantity !== undefined) lines.push(`• જથ્થો: ${c.quantity} ${c.unit || ""}`.trim());
       if (c.amount !== null && c.amount !== undefined) lines.push(`• રકમ: ₹${c.amount.toLocaleString("en-IN")}`);
       if (dateStr) lines.push(`• તારીખ: તા. ${dateStr}`);
+      if (c.next_action) lines.push(`• આગામી પગલું: ${c.next_action}`);
+      if (c.notes) lines.push(`• નોંધ: ${c.notes}`);
       if (upiId && c.amount) lines.push(`• UPI Pay: upi://pay?pa=${upiId}&am=${c.amount}`);
       break;
   }
