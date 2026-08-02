@@ -10,7 +10,9 @@ import { TaskCardComponent } from "@/components/TaskCard";
 import { MessagePreview } from "@/components/MessagePreview";
 import { TaskHistory, HistoryEntry } from "@/components/TaskHistory";
 import { DuesWidget } from "@/components/DuesWidget";
+import { SlangManager } from "@/components/SlangManager";
 import { UILanguage, translations } from "@/lib/i18n";
+import { CustomSlangTerm, DEFAULT_SLANG_TERMS } from "@/lib/slang";
 
 export default function Home() {
   const [inputText, setInputText] = useState("");
@@ -19,14 +21,16 @@ export default function Home() {
   const [isExtracting, setIsExtracting] = useState(false);
   const [ollamaStatus, setOllamaStatus] = useState<{ online: boolean; model: string } | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [showSlangModal, setShowSlangModal] = useState(false);
   const [msgOptions, setMsgOptions] = useState<MessageOptions>({ tone: "standard", upiId: "" });
   const [uiLang, setUiLang] = useState<UILanguage>("gu");
   const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [slangTerms, setSlangTerms] = useState<CustomSlangTerm[]>(DEFAULT_SLANG_TERMS);
 
   const t = translations[uiLang];
   const isLight = theme === "light";
 
-  // Warm model on mount & load history + UI lang + theme preference
+  // Warm model on mount & load history + UI lang + theme + custom slang preference
   useEffect(() => {
     warmModel().then((res) => {
       setOllamaStatus(res);
@@ -49,6 +53,10 @@ export default function Home() {
       if (savedTheme === "light" || savedTheme === "dark") {
         setTheme(savedTheme);
       }
+      const savedSlang = localStorage.getItem("vyaparvoice_slang");
+      if (savedSlang) {
+        setSlangTerms(JSON.parse(savedSlang));
+      }
     } catch {
       // Ignore read errors
     }
@@ -60,13 +68,22 @@ export default function Home() {
       localStorage.setItem("vyaparvoice_history", JSON.stringify(history));
       localStorage.setItem("vyaparvoice_uilang", uiLang);
       localStorage.setItem("vyaparvoice_theme", theme);
+      localStorage.setItem("vyaparvoice_slang", JSON.stringify(slangTerms));
       if (msgOptions.upiId) {
         localStorage.setItem("vyaparvoice_upi", msgOptions.upiId);
       }
     } catch {
       // Ignore write errors
     }
-  }, [history, msgOptions, uiLang, theme]);
+  }, [history, msgOptions, uiLang, theme, slangTerms]);
+
+  const handleAddSlangTerm = (newTerm: CustomSlangTerm) => {
+    setSlangTerms((prev) => [newTerm, ...prev]);
+  };
+
+  const handleDeleteSlangTerm = (id: string) => {
+    setSlangTerms((prev) => prev.filter((item) => item.id !== id));
+  };
 
   const handleExtract = async (overrideText?: string) => {
     const textToExtract = (overrideText ?? inputText).trim();
@@ -78,7 +95,10 @@ export default function Home() {
       const res = await fetch("/api/extract", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: textToExtract }),
+        body: JSON.stringify({
+          text: textToExtract,
+          customSlang: slangTerms,
+        }),
       });
 
       if (res.ok) {
@@ -137,6 +157,17 @@ export default function Home() {
           : "bg-slate-950 text-slate-100 selection:bg-emerald-500 selection:text-white"
       }`}
     >
+      {/* Slang Manager Modal */}
+      <SlangManager
+        isOpen={showSlangModal}
+        onClose={() => setShowSlangModal(false)}
+        slangTerms={slangTerms}
+        onAddTerm={handleAddSlangTerm}
+        onDeleteTerm={handleDeleteSlangTerm}
+        uiLang={uiLang}
+        theme={theme}
+      />
+
       {/* Top Navbar Header */}
       <header
         className={`sticky top-0 z-40 backdrop-blur-lg border-b px-4 sm:px-8 py-3.5 shadow-xl transition-colors ${
@@ -162,8 +193,21 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Header Controls: Theme Toggle, Language Switcher, History Toggle, Ollama Status */}
-          <div className="flex items-center gap-2.5 flex-wrap">
+          {/* Header Controls: Learn Slang, Theme Toggle, Language Switcher, History Toggle, Ollama Status */}
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Learn Slang Dictionary Button */}
+            <button
+              type="button"
+              onClick={() => setShowSlangModal(true)}
+              className="px-3 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-all bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/40 hover:bg-purple-500/25 active:scale-95 shadow-sm"
+              title="Learn New Merchant Slang"
+            >
+              <span>🧠 {uiLang === "en" ? "Learn Terms" : uiLang === "hi" ? "शब्द सिखाएं" : "શબ્દો શીખવો"}</span>
+              <span className="bg-purple-500/20 text-purple-800 dark:text-purple-200 px-1.5 py-0.2 rounded-full text-[10px] font-mono">
+                {slangTerms.length}
+              </span>
+            </button>
+
             {/* Theme Toggle Button */}
             <button
               type="button"
@@ -175,7 +219,7 @@ export default function Home() {
               }`}
               title="Toggle Light / Dark Theme"
             >
-              <span>{isLight ? "☀️ Light Mode" : "🌙 Dark Mode"}</span>
+              <span>{isLight ? "☀️ Light" : "🌙 Dark"}</span>
             </button>
 
             {/* UI Language Switcher */}
@@ -356,7 +400,7 @@ export default function Home() {
             VyaparVoice — Powered by Gemma 4 via Ollama local on-device inference.
           </p>
           <p className="text-[11px] opacity-80">
-            Offline-Capable • Zero Per-Call Cost • 100% Customer Ledger Privacy
+            Offline-Capable • Zero Per-Call Cost • Adaptive Merchant Terminology Learning
           </p>
         </div>
       </footer>

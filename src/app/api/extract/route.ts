@@ -3,9 +3,11 @@ import { TaskCardSchema, TaskCard } from "@/lib/schema";
 import { extractWithOllama } from "@/lib/ollama";
 import { fallbackExtract } from "@/lib/fallback";
 import { resolveDueDate } from "@/lib/dates";
+import { buildSlangPromptInstructions, CustomSlangTerm } from "@/lib/slang";
 
 export async function POST(req: NextRequest): Promise<NextResponse<TaskCard>> {
   let text = "";
+  let customSlang: CustomSlangTerm[] = [];
 
   try {
     const rawText = await req.text();
@@ -13,6 +15,9 @@ export async function POST(req: NextRequest): Promise<NextResponse<TaskCard>> {
       try {
         const parsed = JSON.parse(rawText);
         text = parsed.text ?? rawText;
+        if (Array.isArray(parsed.customSlang)) {
+          customSlang = parsed.customSlang;
+        }
       } catch {
         text = rawText;
       }
@@ -22,8 +27,10 @@ export async function POST(req: NextRequest): Promise<NextResponse<TaskCard>> {
       return NextResponse.json(fallbackExtract(text));
     }
 
+    const slangPromptExtra = buildSlangPromptInstructions(customSlang);
     console.log("=== API /extract processing text ===", text);
-    const rawResult = await extractWithOllama(text);
+
+    const rawResult = await extractWithOllama(text, slangPromptExtra);
     console.log("=== API /extract Ollama succeeded! ===");
 
     const card = TaskCardSchema.parse(rawResult);

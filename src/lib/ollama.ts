@@ -46,8 +46,9 @@ export async function detectOllamaModel(): Promise<string> {
   return PREFERRED_MODEL;
 }
 
-export async function extractWithOllama(text: string): Promise<unknown> {
+export async function extractWithOllama(text: string, extraSystemContext = ""): Promise<unknown> {
   const modelName = await detectOllamaModel();
+  const systemPrompt = extraSystemContext ? SYSTEM_PROMPT + "\n" + extraSystemContext : SYSTEM_PROMPT;
 
   const response = await fetch(`${OLLAMA_HOST}/api/chat`, {
     method: "POST",
@@ -58,7 +59,7 @@ export async function extractWithOllama(text: string): Promise<unknown> {
     body: JSON.stringify({
       model: modelName,
       messages: [
-        { role: "system", content: SYSTEM_PROMPT },
+        { role: "system", content: systemPrompt },
         ...FEW_SHOT,
         { role: "user", content: text },
       ],
