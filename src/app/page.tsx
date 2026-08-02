@@ -21,10 +21,12 @@ export default function Home() {
   const [showHistory, setShowHistory] = useState(false);
   const [msgOptions, setMsgOptions] = useState<MessageOptions>({ tone: "standard", upiId: "" });
   const [uiLang, setUiLang] = useState<UILanguage>("gu");
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
 
   const t = translations[uiLang];
+  const isLight = theme === "light";
 
-  // Warm model on mount & load history + UI lang preference
+  // Warm model on mount & load history + UI lang + theme preference
   useEffect(() => {
     warmModel().then((res) => {
       setOllamaStatus(res);
@@ -43,6 +45,10 @@ export default function Home() {
       if (savedUiLang && (savedUiLang === "gu" || savedUiLang === "hi" || savedUiLang === "en")) {
         setUiLang(savedUiLang);
       }
+      const savedTheme = localStorage.getItem("vyaparvoice_theme") as "dark" | "light";
+      if (savedTheme === "light" || savedTheme === "dark") {
+        setTheme(savedTheme);
+      }
     } catch {
       // Ignore read errors
     }
@@ -53,13 +59,14 @@ export default function Home() {
     try {
       localStorage.setItem("vyaparvoice_history", JSON.stringify(history));
       localStorage.setItem("vyaparvoice_uilang", uiLang);
+      localStorage.setItem("vyaparvoice_theme", theme);
       if (msgOptions.upiId) {
         localStorage.setItem("vyaparvoice_upi", msgOptions.upiId);
       }
     } catch {
       // Ignore write errors
     }
-  }, [history, msgOptions, uiLang]);
+  }, [history, msgOptions, uiLang, theme]);
 
   const handleExtract = async (overrideText?: string) => {
     const textToExtract = (overrideText ?? inputText).trim();
@@ -115,43 +122,79 @@ export default function Home() {
     setHistory([]);
   };
 
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  };
+
   // Generate live WhatsApp message in user's selected UI language
   const whatsappMessage = buildWhatsAppMessage(card, { ...msgOptions, lang: uiLang });
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 selection:bg-emerald-500 selection:text-white">
+    <main
+      className={`min-h-screen transition-colors duration-300 ${
+        isLight
+          ? "bg-slate-100 text-slate-900 selection:bg-emerald-500 selection:text-white"
+          : "bg-slate-950 text-slate-100 selection:bg-emerald-500 selection:text-white"
+      }`}
+    >
       {/* Top Navbar Header */}
-      <header className="sticky top-0 z-40 bg-slate-900/90 backdrop-blur-lg border-b border-slate-800/80 px-4 sm:px-8 py-3.5 shadow-xl">
+      <header
+        className={`sticky top-0 z-40 backdrop-blur-lg border-b px-4 sm:px-8 py-3.5 shadow-xl transition-colors ${
+          isLight
+            ? "bg-white/90 border-slate-200 text-slate-900"
+            : "bg-slate-900/90 border-slate-800/80 text-white"
+        }`}
+      >
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-                  {t.appTitle.split(" ")[0]} <span className="text-emerald-400">{t.appTitle.split(" ")[1] || "Voice"}</span>
+                <h1 className={`text-xl sm:text-2xl font-black tracking-tight ${isLight ? "text-slate-900" : "text-white"}`}>
+                  {t.appTitle.split(" ")[0]} <span className="text-emerald-600 dark:text-emerald-400">{t.appTitle.split(" ")[1] || "Voice"}</span>
                 </h1>
-                <span className="text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-mono font-semibold">
+                <span className="text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-mono font-semibold">
                   Gemma 4
                 </span>
               </div>
-              <p className="text-xs text-slate-400 hidden sm:block">
+              <p className={`text-xs hidden sm:block ${isLight ? "text-slate-600" : "text-slate-400"}`}>
                 {t.appSubtitle}
               </p>
             </div>
           </div>
 
-          {/* Header Right Status Badges, UI Language Switcher & History Toggle */}
+          {/* Header Controls: Theme Toggle, Language Switcher, History Toggle, Ollama Status */}
           <div className="flex items-center gap-2.5 flex-wrap">
+            {/* Theme Toggle Button */}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className={`px-3 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 shadow-sm ${
+                isLight
+                  ? "bg-slate-200 text-slate-800 border-slate-300 hover:bg-slate-300"
+                  : "bg-slate-950 text-slate-200 border-slate-800 hover:bg-slate-800"
+              }`}
+              title="Toggle Light / Dark Theme"
+            >
+              <span>{isLight ? "☀️ Light Mode" : "🌙 Dark Mode"}</span>
+            </button>
+
             {/* UI Language Switcher */}
-            <div className="flex items-center gap-1 bg-slate-950 px-3 py-1.5 rounded-full border border-slate-800 text-xs">
-              <span className="text-slate-400 font-medium">🌐 UI:</span>
+            <div
+              className={`flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs ${
+                isLight ? "bg-slate-100 border-slate-300" : "bg-slate-950 border-slate-800"
+              }`}
+            >
+              <span className={`font-medium ${isLight ? "text-slate-600" : "text-slate-400"}`}>🌐 UI:</span>
               <select
                 value={uiLang}
                 onChange={(e) => setUiLang(e.target.value as UILanguage)}
-                className="bg-transparent text-emerald-400 font-bold focus:outline-none cursor-pointer"
+                className={`bg-transparent font-bold focus:outline-none cursor-pointer ${
+                  isLight ? "text-emerald-700" : "text-emerald-400"
+                }`}
               >
-                <option value="gu" className="bg-slate-900 text-slate-200">🇬🇺 ગુજરાતી</option>
-                <option value="hi" className="bg-slate-900 text-slate-200">🇮🇳 हिंदी</option>
-                <option value="en" className="bg-slate-900 text-slate-200">🇬🇧 English</option>
+                <option value="gu" className={isLight ? "bg-white text-slate-900" : "bg-slate-900 text-slate-200"}>🇬🇺 ગુજરાતી</option>
+                <option value="hi" className={isLight ? "bg-white text-slate-900" : "bg-slate-900 text-slate-200"}>🇮🇳 हिंदी</option>
+                <option value="en" className={isLight ? "bg-white text-slate-900" : "bg-slate-900 text-slate-200"}>🇬🇧 English</option>
               </select>
             </div>
 
@@ -161,29 +204,35 @@ export default function Home() {
               onClick={() => setShowHistory(!showHistory)}
               className={`px-3 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 ${
                 showHistory
-                  ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-lg shadow-emerald-500/10"
+                  ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 shadow-lg shadow-emerald-500/10"
+                  : isLight
+                  ? "bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200"
                   : "bg-slate-950 text-slate-300 border-slate-800 hover:bg-slate-800 hover:text-white"
               }`}
               title="History"
             >
               <span>📜 {t.historyToggle}</span>
-              <span className="bg-slate-800 text-slate-300 px-1.5 py-0.2 rounded-full text-[10px] font-mono">
+              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${isLight ? "bg-slate-200 text-slate-700" : "bg-slate-800 text-slate-300"}`}>
                 {history.length}
               </span>
             </button>
 
             {/* Ollama Model Status Badge */}
-            <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 px-3.5 py-1.5 rounded-full shadow-inner">
+            <div
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full border shadow-inner ${
+                isLight ? "bg-slate-100 border-slate-300" : "bg-slate-950 border-slate-800"
+              }`}
+            >
               <span
                 className={`w-2.5 h-2.5 rounded-full ${
                   ollamaStatus?.online === true
-                    ? "bg-emerald-400 shadow-sm shadow-emerald-400/50"
+                    ? "bg-emerald-500 shadow-sm shadow-emerald-500/50"
                     : ollamaStatus?.online === false
-                    ? "bg-amber-400 shadow-sm shadow-amber-400/50"
-                    : "bg-slate-600 animate-pulse"
+                    ? "bg-amber-500 shadow-sm shadow-amber-500/50"
+                    : "bg-slate-400 animate-pulse"
                 }`}
               />
-              <span className="text-xs font-mono text-slate-200 font-semibold">
+              <span className={`text-xs font-mono font-semibold ${isLight ? "text-slate-800" : "text-slate-200"}`}>
                 {ollamaStatus?.online === true
                   ? `${ollamaStatus.model}`
                   : ollamaStatus?.online === false
@@ -207,6 +256,7 @@ export default function Home() {
                 onDeleteEntry={handleDeleteHistoryEntry}
                 onClearHistory={handleClearHistory}
                 uiLang={uiLang}
+                theme={theme}
               />
             </div>
           )}
@@ -223,13 +273,21 @@ export default function Home() {
               onChangeText={setInputText}
               onSubmit={() => handleExtract()}
               isExtracting={isExtracting}
+              uiLang={uiLang}
+              theme={theme}
             />
 
             {/* Sample Chips Section */}
-            <div className="bg-slate-900/60 backdrop-blur-md border border-slate-800/80 rounded-2xl p-4 shadow-xl space-y-2">
-              <div className="flex items-center justify-between text-xs text-slate-400">
-                <span className="font-semibold text-slate-300">{t.sampleTitle}</span>
-                <span className="text-[10px] text-slate-500">{t.sampleTapTip}</span>
+            <div
+              className={`backdrop-blur-md border rounded-2xl p-4 shadow-xl space-y-2 transition-all ${
+                isLight
+                  ? "bg-white/90 border-slate-300 text-slate-900"
+                  : "bg-slate-900/60 border-slate-800/80 text-slate-100"
+              }`}
+            >
+              <div className="flex items-center justify-between text-xs">
+                <span className={`font-semibold ${isLight ? "text-slate-800" : "text-slate-300"}`}>{t.sampleTitle}</span>
+                <span className={`text-[10px] ${isLight ? "text-slate-500" : "text-slate-500"}`}>{t.sampleTapTip}</span>
               </div>
               <div className="flex flex-wrap gap-2 pt-1">
                 {SAMPLE_CHIPS.map((chip) => (
@@ -238,9 +296,13 @@ export default function Home() {
                     type="button"
                     onClick={() => handleChipClick(chip.text)}
                     disabled={isExtracting}
-                    className="bg-slate-950 hover:bg-slate-800 text-slate-300 hover:text-emerald-300 border border-slate-800 hover:border-emerald-500/40 text-xs px-3 py-1.5 rounded-xl transition-all active:scale-95 text-left disabled:opacity-50 font-medium"
+                    className={`text-xs px-3 py-1.5 rounded-xl border transition-all active:scale-95 text-left disabled:opacity-50 font-medium ${
+                      isLight
+                        ? "bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300 hover:border-emerald-500"
+                        : "bg-slate-950 hover:bg-slate-800 text-slate-300 hover:text-emerald-300 border-slate-800 hover:border-emerald-500/40"
+                    }`}
                   >
-                    <span className="font-bold text-emerald-400 mr-1.5">•</span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400 mr-1.5">•</span>
                     {chip.label}
                   </button>
                 ))}
@@ -249,20 +311,20 @@ export default function Home() {
 
             {/* Extraction Shimmer Skeleton / Task Card */}
             {isExtracting ? (
-              <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-2xl space-y-4 animate-pulse">
-                <div className="h-6 bg-slate-800 rounded w-1/3" />
+              <div
+                className={`border rounded-2xl p-5 shadow-2xl space-y-4 animate-pulse ${
+                  isLight ? "bg-white border-slate-300" : "bg-slate-900/90 border-slate-800"
+                }`}
+              >
+                <div className={`h-6 rounded w-1/3 ${isLight ? "bg-slate-200" : "bg-slate-800"}`} />
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="h-10 bg-slate-800 rounded" />
-                  <div className="h-10 bg-slate-800 rounded" />
+                  <div className={`h-10 rounded ${isLight ? "bg-slate-200" : "bg-slate-800"}`} />
+                  <div className={`h-10 rounded ${isLight ? "bg-slate-200" : "bg-slate-800"}`} />
                 </div>
-                <div className="h-10 bg-slate-800 rounded w-full" />
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="h-10 bg-slate-800 rounded" />
-                  <div className="h-10 bg-slate-800 rounded" />
-                </div>
+                <div className={`h-10 rounded w-full ${isLight ? "bg-slate-200" : "bg-slate-800"}`} />
               </div>
             ) : (
-              <TaskCardComponent card={card} onChange={setCard} uiLang={uiLang} />
+              <TaskCardComponent card={card} onChange={setCard} uiLang={uiLang} theme={theme} />
             )}
           </div>
 
@@ -277,21 +339,23 @@ export default function Home() {
               message={whatsappMessage}
               options={msgOptions}
               onChangeOptions={setMsgOptions}
+              uiLang={uiLang}
+              theme={theme}
             />
 
             {/* Business Dues & Insights Widget */}
-            <DuesWidget history={history} uiLang={uiLang} />
+            <DuesWidget history={history} uiLang={uiLang} theme={theme} />
           </div>
         </div>
       </div>
 
       {/* Footer */}
-      <footer className="text-center text-xs text-slate-500 py-6 border-t border-slate-900 mt-12">
+      <footer className={`text-center text-xs py-6 border-t mt-12 ${isLight ? "border-slate-300 text-slate-600" : "border-slate-900 text-slate-500"}`}>
         <div className="max-w-7xl mx-auto px-4 space-y-1">
-          <p className="font-medium text-slate-400">
+          <p className="font-medium">
             VyaparVoice — Powered by Gemma 4 via Ollama local on-device inference.
           </p>
-          <p className="text-[11px] text-slate-600">
+          <p className="text-[11px] opacity-80">
             Offline-Capable • Zero Per-Call Cost • 100% Customer Ledger Privacy
           </p>
         </div>

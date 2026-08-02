@@ -9,6 +9,7 @@ interface VoiceInputProps {
   onSubmit: () => void;
   isExtracting: boolean;
   uiLang?: UILanguage;
+  theme?: "dark" | "light";
 }
 
 export const VoiceInput: React.FC<VoiceInputProps> = ({
@@ -17,8 +18,10 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
   onSubmit,
   isExtracting,
   uiLang = "gu",
+  theme = "dark",
 }) => {
   const t = translations[uiLang];
+  const isLight = theme === "light";
   const [isListening, setIsListening] = useState(false);
   const [isRecordingAudio, setIsRecordingAudio] = useState(false);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
@@ -95,7 +98,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     }
   };
 
-  // MediaRecorder Native Audio Handler (100% Offline Local Mic)
+  // Native Audio Recording (Offline)
   const startNativeRecording = async () => {
     try {
       setErrorMsg(null);
@@ -141,7 +144,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     }
   };
 
-  // Web Speech Recognition Initialization with Dynamic Language Switching & Auto-Fallback
+  // Web Speech Recognition Initialization
   const initRecognition = useCallback((langToUse?: string) => {
     if (typeof window === "undefined") return;
 
@@ -190,7 +193,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
           if (shouldKeepListeningRef.current) {
             shouldKeepListeningRef.current = false;
             setIsListening(false);
-            setErrorMsg("Browser cloud speech busy. Switched to offline audio recorder (📻).");
+            setErrorMsg("Browser speech busy. Switched to offline recorder (📻).");
             startNativeRecording();
           }
         };
@@ -289,32 +292,62 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
   };
 
   return (
-    <div className="bg-slate-900/90 backdrop-blur-md border border-slate-800 rounded-2xl p-5 shadow-2xl space-y-5">
+    <div
+      className={`backdrop-blur-md border rounded-2xl p-5 shadow-2xl space-y-5 transition-all ${
+        isLight
+          ? "bg-white/95 border-slate-300 text-slate-900 shadow-slate-200/50"
+          : "bg-slate-900/90 border-slate-800 text-slate-100 shadow-2xl"
+      }`}
+    >
       {/* Top Header Control Bar */}
-      <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
+      <div
+        className={`flex items-center justify-between border-b pb-3 ${
+          isLight ? "border-slate-200" : "border-slate-800/80"
+        }`}
+      >
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+          <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
             🎙️
           </div>
           <div>
-            <h2 className="font-semibold text-slate-100 text-sm">{t.voiceHubTitle}</h2>
-            <p className="text-[11px] text-slate-400">{t.voiceHubSub}</p>
+            <h2 className={`font-semibold text-sm ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+              {t.voiceHubTitle}
+            </h2>
+            <p className={`text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+              {t.voiceHubSub}
+            </p>
           </div>
         </div>
 
-        {/* Dynamic Language Selector with Auto-Detect */}
-        <div className="flex items-center gap-1.5 bg-slate-950 px-3 py-1.5 rounded-full border border-slate-800 text-xs">
-          <span className="text-slate-400 font-medium">{uiLang === "en" ? "Language:" : uiLang === "hi" ? "भाषा:" : "ભાષા:"}</span>
+        {/* Dynamic Language Selector */}
+        <div
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs ${
+            isLight ? "bg-slate-100 border-slate-300" : "bg-slate-950 border-slate-800"
+          }`}
+        >
+          <span className={`font-medium ${isLight ? "text-slate-600" : "text-slate-400"}`}>
+            {uiLang === "en" ? "Language:" : uiLang === "hi" ? "भाषा:" : "ભાષા:"}
+          </span>
           <select
             value={selectedLang}
             onChange={(e) => handleLanguageChange(e.target.value)}
             disabled={isListening || isRecordingAudio}
-            className="bg-transparent text-emerald-400 font-semibold focus:outline-none cursor-pointer"
+            className={`bg-transparent font-semibold focus:outline-none cursor-pointer ${
+              isLight ? "text-emerald-700 font-bold" : "text-emerald-400"
+            }`}
           >
-            <option value="auto" className="bg-slate-900 text-slate-200">✨ Auto (Code-Mixed)</option>
-            <option value="gu-IN" className="bg-slate-900 text-slate-200">🇬🇺 ગુજરાતી (gu-IN)</option>
-            <option value="hi-IN" className="bg-slate-900 text-slate-200">🇮🇳 हिंदी (hi-IN)</option>
-            <option value="en-IN" className="bg-slate-900 text-slate-200">🇬🇧 English (en-IN)</option>
+            <option value="auto" className={isLight ? "bg-white text-slate-900" : "bg-slate-900 text-slate-200"}>
+              ✨ Auto (Code-Mixed)
+            </option>
+            <option value="gu-IN" className={isLight ? "bg-white text-slate-900" : "bg-slate-900 text-slate-200"}>
+              🇬🇺 ગુજરાતી (gu-IN)
+            </option>
+            <option value="hi-IN" className={isLight ? "bg-white text-slate-900" : "bg-slate-900 text-slate-200"}>
+              🇮🇳 हिंदी (hi-IN)
+            </option>
+            <option value="en-IN" className={isLight ? "bg-white text-slate-900" : "bg-slate-900 text-slate-200"}>
+              🇬🇧 English (en-IN)
+            </option>
           </select>
         </div>
       </div>
@@ -340,7 +373,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
                     isListening
                       ? "bg-gradient-to-r from-rose-600 to-rose-500 text-white ring-4 ring-rose-500/40 scale-105 shadow-rose-600/50"
                       : isExtracting
-                      ? "bg-slate-800 text-slate-500 cursor-not-allowed"
+                      ? "bg-slate-300 text-slate-500 cursor-not-allowed"
                       : "bg-gradient-to-br from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 text-white shadow-emerald-600/30 active:scale-95"
                   }`}
                   title={isListening ? "Stop Mic" : "Start Live Mic"}
@@ -352,7 +385,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
                   )}
                 </button>
               </div>
-              <span className="text-xs text-slate-300 font-semibold">
+              <span className={`text-xs font-semibold ${isLight ? "text-slate-700" : "text-slate-300"}`}>
                 {isListening ? t.liveActive : t.liveMic}
               </span>
             </div>
@@ -367,6 +400,8 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
               className={`relative flex items-center justify-center w-16 h-16 rounded-full transition-all duration-300 shadow-2xl ${
                 isRecordingAudio
                   ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white ring-4 ring-amber-500/40 scale-105 animate-pulse shadow-amber-600/50"
+                  : isLight
+                  ? "bg-slate-200 hover:bg-slate-300 text-slate-800 border border-slate-300 active:scale-95"
                   : "bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 active:scale-95"
               }`}
               title="Audio Recorder"
@@ -377,44 +412,56 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
                 <span className="text-2xl">📻</span>
               )}
             </button>
-            <span className="text-xs text-slate-300 font-semibold">
+            <span className={`text-xs font-semibold ${isLight ? "text-slate-700" : "text-slate-300"}`}>
               {isRecordingAudio ? `${recordingSeconds}s ${t.recording}` : t.audioRecord}
             </span>
           </div>
         </div>
 
-        {/* Live Audio Spectrum Canvas when native recording */}
+        {/* Audio Spectrum Visualizer */}
         {isRecordingAudio && (
-          <div className="w-full max-w-sm h-12 bg-slate-950 rounded-xl overflow-hidden p-1.5 border border-slate-800 shadow-inner">
+          <div
+            className={`w-full max-w-sm h-12 rounded-xl overflow-hidden p-1.5 border shadow-inner ${
+              isLight ? "bg-slate-100 border-slate-300" : "bg-slate-950 border-slate-800"
+            }`}
+          >
             <canvas ref={canvasRef} className="w-full h-full" width={280} height={40} />
           </div>
         )}
 
         {/* Status Text Display */}
-        <p className="text-xs font-medium text-slate-300 text-center">
+        <p className="text-xs font-medium text-center">
           {isListening ? (
-            <span className="text-rose-400 font-semibold flex items-center justify-center gap-1.5 bg-rose-500/10 px-3 py-1.5 rounded-full border border-rose-500/20">
+            <span className="text-rose-600 dark:text-rose-400 font-semibold flex items-center justify-center gap-1.5 bg-rose-500/10 px-3 py-1.5 rounded-full border border-rose-500/20">
               <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
               {t.liveActive} ({liveTranscriptCount > 0 ? `${liveTranscriptCount} chars` : "Listening..."})
             </span>
           ) : isRecordingAudio ? (
-            <span className="text-amber-400 font-semibold flex items-center justify-center gap-1.5 bg-amber-500/10 px-3 py-1.5 rounded-full border border-amber-500/20">
+            <span className="text-amber-600 dark:text-amber-400 font-semibold flex items-center justify-center gap-1.5 bg-amber-500/10 px-3 py-1.5 rounded-full border border-amber-500/20">
               <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
               Audio Recording ({recordingSeconds}s)... Tap ⏹️ to stop
             </span>
           ) : (
-            t.micInstruction
+            <span className={isLight ? "text-slate-600" : "text-slate-300"}>{t.micInstruction}</span>
           )}
         </p>
 
         {/* Audio Player & Post-Recording Action Options */}
         {audioUrl && !isRecordingAudio && (
-          <div className="w-full max-w-md bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3 shadow-lg">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-300 border-b border-slate-800 pb-2">
-              <span className="flex items-center gap-1.5 text-emerald-400">
+          <div
+            className={`w-full max-w-md p-4 rounded-xl border space-y-3 shadow-lg ${
+              isLight ? "bg-slate-50 border-slate-300" : "bg-slate-950 border-slate-800"
+            }`}
+          >
+            <div
+              className={`flex items-center justify-between text-xs font-semibold border-b pb-2 ${
+                isLight ? "border-slate-200 text-slate-700" : "border-slate-800 text-slate-300"
+              }`}
+            >
+              <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
                 <span>🎵</span> Recorded Audio Clip
               </span>
-              <span className="text-[11px] text-slate-500 font-mono">{recordingSeconds}s</span>
+              <span className="text-[11px] font-mono opacity-70">{recordingSeconds}s</span>
             </div>
 
             <audio
@@ -429,7 +476,11 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
               <button
                 type="button"
                 onClick={handleAudioPlayPause}
-                className="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-3 py-1.5 rounded-lg border border-slate-700 font-medium transition-all"
+                className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border font-medium transition-all ${
+                  isLight
+                    ? "bg-slate-200 hover:bg-slate-300 text-slate-800 border-slate-300"
+                    : "bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700"
+                }`}
               >
                 {isPlayingAudio ? "⏸️ Pause" : "▶️ Play Audio"}
               </button>
@@ -438,7 +489,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
                 type="button"
                 onClick={handleExtractAudioRecording}
                 disabled={isExtracting}
-                className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3 py-1.5 rounded-lg font-medium transition-all shadow-md shadow-emerald-600/20 font-semibold"
+                className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3 py-1.5 rounded-lg transition-all shadow-md shadow-emerald-600/20 font-semibold"
               >
                 ✨ Gemma 4 Extract
               </button>
@@ -446,7 +497,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
               <button
                 type="button"
                 onClick={handleClearAudio}
-                className="flex items-center gap-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs px-3 py-1.5 rounded-lg border border-rose-500/30 font-medium transition-all"
+                className="flex items-center gap-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 text-xs px-3 py-1.5 rounded-lg border border-rose-500/30 font-medium transition-all"
               >
                 🗑️ Delete
               </button>
@@ -455,7 +506,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
         )}
 
         {errorMsg && (
-          <div className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 rounded-lg text-center">
+          <div className="text-xs text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 rounded-lg text-center font-medium">
             {errorMsg}
           </div>
         )}
@@ -469,9 +520,19 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
             setErrorMsg(null);
             onChangeText(e.target.value);
           }}
-          placeholder={uiLang === "en" ? "e.g. Send 25 boxes to Manojbhai tomorrow, payment 12500 pending." : uiLang === "hi" ? "जैसे कल मनोजभाई को 25 बॉक्स भेजना है, ₹12,500 बाकी है।" : "દા.ત. કાલે મનોજભાઈને 25 box મોકલવાના છે, ₹12,500 payment pending છે."}
+          placeholder={
+            uiLang === "en"
+              ? "e.g. Send 25 boxes to Manojbhai tomorrow, payment 12500 pending."
+              : uiLang === "hi"
+              ? "जैसे कल मनोजभाई को 25 बॉक्स भेजना है, ₹12,500 बाकी है।"
+              : "દા.ત. કાલે મનોજભાઈને 25 box મોકલવાના છે, ₹12,500 payment pending છે."
+          }
           rows={3}
-          className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-colors text-base leading-relaxed"
+          className={`w-full rounded-xl p-3.5 border transition-colors text-base leading-relaxed focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 ${
+            isLight
+              ? "bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400"
+              : "bg-slate-950 border-slate-800 text-slate-100 placeholder:text-slate-600"
+          }`}
         />
       </div>
 
@@ -480,7 +541,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
         type="button"
         onClick={onSubmit}
         disabled={isExtracting || !text.trim()}
-        className="w-full bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-600 text-white font-semibold py-3 px-4 rounded-xl shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2 text-base active:scale-[0.99]"
+        className="w-full bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 disabled:from-slate-300 disabled:to-slate-300 dark:disabled:from-slate-800 dark:disabled:to-slate-800 disabled:text-slate-500 text-white font-semibold py-3 px-4 rounded-xl shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2 text-base active:scale-[0.99]"
       >
         {isExtracting ? (
           <>
@@ -490,14 +551,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
               fill="none"
               viewBox="0 0 24 24"
             >
-              <circle
-                className="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="4"
-              />
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
               <path
                 className="opacity-75"
                 fill="currentColor"
@@ -507,9 +561,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
             <span>{t.extracting}</span>
           </>
         ) : (
-          <>
-            <span>{t.extractBtn}</span>
-          </>
+          <span>{t.extractBtn}</span>
         )}
       </button>
     </div>

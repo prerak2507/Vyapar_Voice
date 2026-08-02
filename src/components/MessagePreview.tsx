@@ -9,6 +9,7 @@ interface MessagePreviewProps {
   options: MessageOptions;
   onChangeOptions: (opts: MessageOptions) => void;
   uiLang?: UILanguage;
+  theme?: "dark" | "light";
 }
 
 export const MessagePreview: React.FC<MessagePreviewProps> = ({
@@ -16,8 +17,10 @@ export const MessagePreview: React.FC<MessagePreviewProps> = ({
   options,
   onChangeOptions,
   uiLang = "gu",
+  theme = "dark",
 }) => {
   const t = translations[uiLang];
+  const isLight = theme === "light";
   const [copied, setCopied] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [upiInput, setUpiInput] = useState(options.upiId ?? "");
@@ -42,7 +45,7 @@ export const MessagePreview: React.FC<MessagePreviewProps> = ({
     }
   };
 
-  // Enhanced SpeechSynthesis: Natural Spoken Pronunciation
+  // Enhanced SpeechSynthesis
   const handleSpeakGujarati = () => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
       alert("Text-to-speech audio capability not available in browser.");
@@ -93,7 +96,7 @@ export const MessagePreview: React.FC<MessagePreviewProps> = ({
     window.speechSynthesis.speak(utterance);
   };
 
-  // Print Thermal Delivery Slip / Receipt (100% Emoji-Free)
+  // Print Thermal Receipt
   const handlePrintSlip = () => {
     if (!message) return;
     const printWindow = window.open("", "_blank");
@@ -134,23 +137,29 @@ export const MessagePreview: React.FC<MessagePreviewProps> = ({
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
 
   return (
-    <div className="bg-slate-900/90 backdrop-blur-md border border-slate-800 rounded-2xl p-5 shadow-2xl space-y-4">
+    <div
+      className={`border rounded-2xl p-5 shadow-2xl space-y-4 transition-all ${
+        isLight
+          ? "bg-white/95 border-slate-300 text-slate-900 shadow-slate-200/50"
+          : "bg-slate-900/90 border-slate-800 text-slate-100 shadow-2xl"
+      }`}
+    >
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div className={`flex items-center justify-between border-b pb-3 ${isLight ? "border-slate-200" : "border-slate-800"}`}>
         <div className="flex items-center gap-2">
           <span className="text-xl">💬</span>
-          <h2 className="font-semibold text-base text-slate-100">
+          <h2 className={`font-semibold text-base ${isLight ? "text-slate-900" : "text-slate-100"}`}>
             {t.whatsappTitle}
           </h2>
         </div>
-        <span className="text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-medium">
+        <span className="text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-medium">
           {uiLang === "en" ? "Live Preview" : uiLang === "hi" ? "लाइव अपडेट" : "લાઈવ અપડેટ"}
         </span>
       </div>
 
-      {/* Innovation Tool 1: Message Tone Switcher */}
+      {/* Tone Selector */}
       <div className="space-y-1.5">
-        <label className="block text-[11px] font-semibold text-slate-400">
+        <label className={`block text-[11px] font-semibold ${isLight ? "text-slate-700" : "text-slate-400"}`}>
           {t.messageTone}
         </label>
         <div className="grid grid-cols-3 gap-1.5 text-xs">
@@ -165,8 +174,10 @@ export const MessagePreview: React.FC<MessagePreviewProps> = ({
               onClick={() => handleToneChange(item.id as any)}
               className={`py-1.5 px-2 rounded-lg border text-center transition-all font-medium ${
                 (options.tone ?? "standard") === item.id
-                  ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/50"
-                  : "bg-slate-950 text-slate-400 border-slate-850 hover:bg-slate-800"
+                  ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/50"
+                  : isLight
+                  ? "bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200"
+                  : "bg-slate-950 text-slate-400 border-slate-800 hover:bg-slate-800"
               }`}
             >
               {item.label}
@@ -175,9 +186,9 @@ export const MessagePreview: React.FC<MessagePreviewProps> = ({
         </div>
       </div>
 
-      {/* Innovation Tool 2: UPI ID Embedder */}
+      {/* UPI Input */}
       <div className="space-y-1">
-        <label className="block text-[11px] font-semibold text-slate-400">
+        <label className={`block text-[11px] font-semibold ${isLight ? "text-slate-700" : "text-slate-400"}`}>
           {t.upiLabel}
         </label>
         <input
@@ -185,43 +196,57 @@ export const MessagePreview: React.FC<MessagePreviewProps> = ({
           value={upiInput}
           onChange={(e) => handleUpiChange(e.target.value)}
           placeholder={t.upiPlaceholder}
-          className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-emerald-500 transition-colors font-mono"
+          className={`w-full rounded-lg px-3 py-1.5 text-xs border font-mono transition-colors focus:outline-none focus:border-emerald-500 ${
+            isLight
+              ? "bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400"
+              : "bg-slate-950 border-slate-800 text-slate-200 placeholder:text-slate-600"
+          }`}
         />
       </div>
 
       {/* Message Text Content */}
-      <div className="bg-slate-950 border border-slate-850 rounded-xl p-4 font-sans text-sm text-slate-200 whitespace-pre-wrap leading-relaxed shadow-inner">
+      <div
+        className={`border rounded-xl p-4 font-sans text-sm whitespace-pre-wrap leading-relaxed shadow-inner ${
+          isLight
+            ? "bg-slate-50 border-slate-250 text-slate-900"
+            : "bg-slate-950 border-slate-850 text-slate-200"
+        }`}
+      >
         {message ? (
           message
         ) : (
-          <span className="text-slate-600 italic">
-            {uiLang === "en" ? "WhatsApp message preview will appear here based on task card..." : uiLang === "hi" ? "टास्क कार्ड के आधार पर व्हाट्सएप संदेश यहां दिखाई देगा..." : "ટાસ્ક કાર્ડના આધારે વોટ્સએપ સંદેશ અહી દેખાશે..."}
+          <span className={isLight ? "text-slate-400 italic" : "text-slate-600 italic"}>
+            {uiLang === "en" ? "WhatsApp message preview will appear here..." : uiLang === "hi" ? "व्हाट्सएप संदेश यहां दिखाई देगा..." : "વોટ્સએપ સંદેશ અહી દેખાશે..."}
           </span>
         )}
       </div>
 
-      {/* Action Buttons Grid */}
+      {/* Action Buttons */}
       <div className="grid grid-cols-2 gap-2.5 pt-1">
-        {/* Innovation Tool 3: Audio TTS Reader */}
         <button
           type="button"
           onClick={handleSpeakGujarati}
           disabled={!message}
           className={`flex items-center justify-center gap-1.5 text-xs font-medium py-2.5 px-3 rounded-xl border transition-all active:scale-[0.98] ${
             isSpeaking
-              ? "bg-rose-500/20 text-rose-300 border-rose-500/40 animate-pulse font-semibold"
+              ? "bg-rose-500/20 text-rose-600 dark:text-rose-300 border-rose-500/40 animate-pulse font-semibold"
+              : isLight
+              ? "bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300"
               : "bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700"
           }`}
         >
           <span>{isSpeaking ? t.stopAudio : t.listenAudio}</span>
         </button>
 
-        {/* Innovation Tool 4: Thermal Receipt Print Slip */}
         <button
           type="button"
           onClick={handlePrintSlip}
           disabled={!message}
-          className="flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium py-2.5 px-3 rounded-xl border border-slate-700 transition-all active:scale-[0.98]"
+          className={`flex items-center justify-center gap-1.5 text-xs font-medium py-2.5 px-3 rounded-xl border transition-all active:scale-[0.98] ${
+            isLight
+              ? "bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300"
+              : "bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700"
+          }`}
         >
           <span>{t.printSlip}</span>
         </button>
@@ -230,10 +255,14 @@ export const MessagePreview: React.FC<MessagePreviewProps> = ({
           type="button"
           onClick={handleCopy}
           disabled={!message}
-          className="flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-100 font-medium py-2.5 px-3 rounded-xl transition-all active:scale-[0.98] text-xs border border-slate-700"
+          className={`flex items-center justify-center gap-1.5 font-medium py-2.5 px-3 rounded-xl transition-all active:scale-[0.98] text-xs border ${
+            isLight
+              ? "bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300"
+              : "bg-slate-800 hover:bg-slate-700 text-slate-100 border-slate-700"
+          }`}
         >
           {copied ? (
-            <span className="text-emerald-400">{t.copied}</span>
+            <span className="text-emerald-600 dark:text-emerald-400 font-bold">{t.copied}</span>
           ) : (
             <span>{t.copyText}</span>
           )}
@@ -246,7 +275,7 @@ export const MessagePreview: React.FC<MessagePreviewProps> = ({
           className={`flex items-center justify-center gap-1.5 font-medium py-2.5 px-3 rounded-xl transition-all text-xs ${
             message
               ? "bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white shadow-lg shadow-emerald-600/20 active:scale-[0.98]"
-              : "bg-slate-800 text-slate-600 pointer-events-none"
+              : "bg-slate-200 text-slate-400 dark:bg-slate-800 dark:text-slate-600 pointer-events-none"
           }`}
         >
           <span>{t.openWhatsapp}</span>
