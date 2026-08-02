@@ -3,6 +3,13 @@ import { SYSTEM_PROMPT, FEW_SHOT, TASK_CARD_JSON_SCHEMA } from "./prompt";
 const OLLAMA_HOST = process.env.OLLAMA_HOST ?? "http://127.0.0.1:11434";
 const PREFERRED_MODEL = process.env.OLLAMA_MODEL ?? "gemma4:e4b-it-qat";
 
+const OLLAMA_HEADERS: Record<string, string> = {
+  "Content-Type": "application/json",
+  "Accept": "application/json",
+  "ngrok-skip-browser-warning": "true",
+  "User-Agent": "VyaparVoice",
+};
+
 let cachedModelName: string | null = null;
 
 export async function detectOllamaModel(): Promise<string> {
@@ -19,8 +26,8 @@ export async function detectOllamaModel(): Promise<string> {
   try {
     const res = await fetch(`${OLLAMA_HOST}/api/tags`, {
       cache: "no-store",
-      headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(3_000),
+      headers: OLLAMA_HEADERS,
+      signal: AbortSignal.timeout(4_000),
     });
     if (res.ok) {
       const resText = await res.text();
@@ -110,16 +117,13 @@ export async function extractWithOllama(text: string, extraSystemContext = ""): 
     return JSON.parse(content);
   }
 
-  // 2. Ollama Local Endpoint / Ngrok Remote Endpoint
+  // 2. Ollama Local Endpoint / Ngrok Remote Endpoint (with ngrok-skip-browser-warning header)
   const modelName = await detectOllamaModel();
   console.log(`=== Calling Ollama Endpoint (${OLLAMA_HOST} -> ${modelName}) ===`);
 
   const response = await fetch(`${OLLAMA_HOST}/api/chat`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
+    headers: OLLAMA_HEADERS,
     body: JSON.stringify({
       model: modelName,
       messages: [
@@ -186,7 +190,7 @@ export async function warmModel(): Promise<{ online: boolean; model: string }> {
     const modelName = await detectOllamaModel();
     const response = await fetch(`${OLLAMA_HOST}/api/chat`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: OLLAMA_HEADERS,
       body: JSON.stringify({
         model: modelName,
         messages: [{ role: "user", content: "hi" }],
