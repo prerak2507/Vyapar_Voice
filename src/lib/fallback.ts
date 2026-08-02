@@ -31,7 +31,7 @@ export function fallbackExtract(text: string): TaskCard {
     const num = parseFloat(thapiMatch[1]) || 1;
     card.amount = num * 1_000; // 1 Thousand = ₹1,000
   } else {
-    // Robust monetary extraction: ₹5000, 5000 રૂપિયા, 5000 rs, 5000 3 8 2026
+    // Robust monetary extraction: ₹5000, 5000 રૂપિયા, 5000 rs
     const explicitRupeeMatch = normalizedText.match(/₹\s*([\d,]+(?:\.\d+)?)/);
     const wordRupeeMatch = normalizedText.match(/([\d,]+)\s*(?:રૂપિયા|રૂપિયાનો|રૂપિયાની|rs|rupees|rupiya)/i);
     const moneyContextMatch = normalizedText.match(/(?:પાસે|પાસેથી|પાછળ|₹)?\s*([\d,]{3,9})\s*(?:રૂપિયા|રૂપિયાનો|ના\s*લેવાના|ના\s*આપવાના|લેવાના|આપવાના|₹)/i);
@@ -89,16 +89,21 @@ export function fallbackExtract(text: string): TaskCard {
     card.priority = "normal";
   }
 
-  // 6. Due Date Raw & ISO Resolution (Support "3 8 2026", "3/8/2026", "3-8-2026", "કાલે", "આજે")
-  const numericDateMatch = normalizedText.match(/(\d{1,2}[\s/.-]+\d{1,2}[\s/.-]+\d{4}|\d{1,2}[\s/.-]+\d{1,2})/);
-  const relativeDateMatch = text.match(/(આજે|કાલે|kal|aaje|tomorrow|પરસો|પરમદિવસે|આવતા\s*[઀-૿a-zA-Z]+|સોમવાર|મંગળવાર|બુધવાર|ગુરુવાર|શુક્રવાર|શનિવાર|રવિવાર)/i);
+  // 6. Due Date Raw & ISO Resolution (Support "3 8 2026", "ત્રણ આઠ 2026", "15 August 2026", "15 ઓગસ્ટ 2026", "3/8/2026", "કાલે")
+  const dateMatchPattern = text.match(
+    /(\d{1,2}[\s/.-]+\d{1,2}[\s/.-]+\d{4}|\d{1,2}[\s/.-]+(?:january|february|march|april|may|june|july|august|september|october|november|december|જાન્યુઆરી|ફેબ્રુઆરી|માર્ચ|એપ્રિલ|મે|જૂન|જુલાઈ|ઓગસ્ટ|સપ્ટેમ્બર|ઓક્ટોબર|નવેમ્બર|ડિસેમ્બર|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)(?:[\s/.-]+\d{4})?|ત્રણ\s+આઠ\s+\d{4}|[૧-૯1-9]{1,2}\s+[અ-હa-z]+\s+\d{4}|આજે|કાલે|kal|aaje|tomorrow|પરસો|પરમદિવસે|આવતા\s*[઀-૿a-zA-Z]+|સોમવાર|મંગળવાર|બુધવાર|ગુરુવાર|શુક્રવાર|શનિવાર|રવિવાર)/i
+  );
 
-  if (numericDateMatch) {
-    card.due_date_raw = numericDateMatch[1];
+  if (dateMatchPattern) {
+    card.due_date_raw = dateMatchPattern[1];
     card.due_date = resolveDueDate(card.due_date_raw);
-  } else if (relativeDateMatch) {
-    card.due_date_raw = relativeDateMatch[1];
-    card.due_date = resolveDueDate(card.due_date_raw);
+  } else {
+    // Check normalized digits for "3 8 2026"
+    const normDateMatch = normalizedText.match(/(\d{1,2}\s+\d{1,2}\s+\d{4})/);
+    if (normDateMatch) {
+      card.due_date_raw = normDateMatch[1];
+      card.due_date = resolveDueDate(card.due_date_raw);
+    }
   }
 
   // 7. Payment status & Trade Direction ("લેવાના છે" = Receivable Pending, "આપવાના છે" = Payable Pending)
