@@ -50,24 +50,29 @@ export const DuesWidget: React.FC<DuesWidgetProps> = ({
     const text = (h.card.action + " " + h.inputText + " " + (h.card.notes || "")).toLowerCase();
     const amt = h.card.amount || 0;
 
-    if (/(રોકાણ|ઇન્વેસ્ટ|ખરીદી|વાપર્યા|માલ|invest|expense|purchase|spent)/i.test(text)) {
+    // 1. Used & Invested (રોકાણ / ખર્ચ)
+    if (/(રોકાણ|ઇન્વેસ્ટ|ખરીદી|વાપર્યા|વાપરી|vaypra|vaprya|વાપરી નાખ્યા|માલ|invest|expense|purchase|spent|used)/i.test(text)) {
       personLedger[rawName].invested += amt;
     }
 
-    if (h.card.payment_status === "paid" || /(મળી ગયા|મળ્યા|ચૂકવાઈ|આપી ગયા|received|payment done)/i.test(text)) {
-      personLedger[rawName].received += amt;
-    } else if (/(લેવાના|levana|આપવા આવવાના|દેવા આવવાના|મળવાના|ઓર્ડર|ખાતામાં|ખોખો|khoko|pending|બાકી)/i.test(text)) {
-      personLedger[rawName].receivable += amt;
-    }
-
-    if (/(આપી દીધા|ચૂકવી દીધા|paid back|settled)/i.test(text)) {
-      personLedger[rawName].paidOut += amt > 0 ? amt : 100_000;
-    } else if (
-      /(આપણે એમને|પાછો|પાછી|પેટી આપવાની|પાટી આપવાની|ચૂકવવા|we need to pay|vendor payable)/i.test(text) ||
+    // 2. Payable Dues (આપણે આપવાના / Red) vs Payment Received (મળેલ રકમ / Blue) vs Receivable Dues (તેમની પાસે લેવાના / Green)
+    if (
+      /(આપણે આપવાના|આપવાના છે|આપવાના|આપવા પડશે|આપણે એમને|પાછો|પાછી|પેટી આપવાની|પાટી આપવાની|ચૂકવવા|we need to pay|vendor payable|pay him)/i.test(text) ||
       (h.card.notes && h.card.notes.includes("આપવાના"))
     ) {
       const payableAmt = text.includes("પેટી આપવાની") || text.includes("પાટી આપવાની") ? 100_000 : amt;
       personLedger[rawName].payable += payableAmt;
+    } else if (
+      h.card.payment_status === "paid" ||
+      /(આપી દીધા છે|આપી દીધા|મળી ગયા|મળ્યા|ચૂકવાઈ|આપી ગયા|received|payment done)/i.test(text)
+    ) {
+      personLedger[rawName].received += amt;
+    } else if (/(લેવાના છે|લેવાના|levana|આપવા આવવાના|દેવા આવવાના|મળવાના|ઓર્ડર|ખાતામાં|ખોખો|khoko|pending|બાકી)/i.test(text)) {
+      personLedger[rawName].receivable += amt;
+    }
+
+    if (/(ચૂકવી દીધા|paid back|settled)/i.test(text)) {
+      personLedger[rawName].paidOut += amt > 0 ? amt : 100_000;
     }
   });
 
