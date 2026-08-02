@@ -8,6 +8,14 @@ let cachedModelName: string | null = null;
 export async function detectOllamaModel(): Promise<string> {
   if (cachedModelName) return cachedModelName;
 
+  if (process.env.OPENROUTER_API_KEY) {
+    return process.env.GEMMA_MODEL ?? "google/gemma-2-9b-it";
+  }
+
+  if (process.env.GROQ_API_KEY) {
+    return "gemma2-9b-it";
+  }
+
   try {
     const res = await fetch(`${OLLAMA_HOST}/api/tags`, {
       cache: "no-store",
@@ -47,8 +55,64 @@ export async function detectOllamaModel(): Promise<string> {
 }
 
 export async function extractWithOllama(text: string, extraSystemContext = ""): Promise<unknown> {
-  const modelName = await detectOllamaModel();
   const systemPrompt = extraSystemContext ? SYSTEM_PROMPT + "\n" + extraSystemContext : SYSTEM_PROMPT;
+
+  // 1. Check Cloud Gemma Provider (OpenRouter / Groq / Together)
+  if (process.env.OPENROUTER_API_KEY || process.env.GROQ_API_KEY) {
+    const apiKey = process.env.OPENROUTER_API_KEY || process.env.GROQ_API_KEY;
+    const endpoint = process.env.OPENROUTER_API_KEY
+      ? "https://openrouter.ai/api/v1/chat/completions"
+      : "https://api.groq.com/openai/v1/chat/completions";
+    const model = process.env.OPENROUTER_API_KEY
+      ? (process.env.GEMMA_MODEL ?? "google/gemma-2-9b-it")
+      : "gemma2-9b-it";
+
+    console.log(`=== Calling Cloud Gemma API (${model}) ===`);
+
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: systemPrompt },
+          ...FEW_SHOT,
+          { role: "user", content: text },
+        ],
+        response_format: { type: "json_object" },
+        temperature: 0.1,
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+
+    const responseText = await response.text();
+    if (!response.ok) {
+      throw new Error(`Cloud Gemma API error (${response.status}): ${responseText}`);
+    }
+
+    const data = JSON.parse(responseText);
+    let content = data.choices?.[0]?.message?.content;
+    if (!content) {
+      throw new Error("Cloud Gemma returned empty content");
+    }
+
+    content = content.trim();
+    if (content.startsWith("```")) {
+      content = content.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+    }
+    const jsonMatch = content.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      content = jsonMatch[0];
+    }
+    return JSON.parse(content);
+  }
+
+  // 2. Ollama Local Endpoint / Ngrok Remote Endpoint
+  const modelName = await detectOllamaModel();
+  console.log(`=== Calling Ollama Endpoint (${OLLAMA_HOST} -> ${modelName}) ===`);
 
   const response = await fetch(`${OLLAMA_HOST}/api/chat`, {
     method: "POST",
@@ -111,6 +175,13 @@ export async function extractWithOllama(text: string, extraSystemContext = ""): 
 }
 
 export async function warmModel(): Promise<{ online: boolean; model: string }> {
+  if (process.env.OPENROUTER_API_KEY || process.env.GROQ_API_KEY) {
+    const model = process.env.OPENROUTER_API_KEY
+      ? (process.env.GEMMA_MODEL ?? "google/gemma-2-9b-it")
+      : "gemma2-9b-it";
+    return { online: true, model: `Cloud ${model}` };
+  }
+
   try {
     const modelName = await detectOllamaModel();
     const response = await fetch(`${OLLAMA_HOST}/api/chat`, {
