@@ -56,7 +56,7 @@ export const DuesWidget: React.FC<DuesWidgetProps> = ({
 
     if (h.card.payment_status === "paid" || /(મળી ગયા|મળ્યા|ચૂકવાઈ|આપી ગયા|received|payment done)/i.test(text)) {
       personLedger[rawName].received += amt;
-    } else if (/(આપવા આવવાના|દેવા આવવાના|મળવાના|ઓર્ડર|ખાતામાં|ખોખો|khoko|pending|બાકી)/i.test(text)) {
+    } else if (/(લેવાના|levana|આપવા આવવાના|દેવા આવવાના|મળવાના|ઓર્ડર|ખાતામાં|ખોખો|khoko|pending|બાકી)/i.test(text)) {
       personLedger[rawName].receivable += amt;
     }
 

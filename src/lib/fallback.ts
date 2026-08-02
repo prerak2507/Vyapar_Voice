@@ -82,8 +82,8 @@ export function fallbackExtract(text: string): TaskCard {
     card.due_date = resolveDueDate(card.due_date_raw);
   }
 
-  // 5. Payment status
-  if (/(pending|બાકી|ઉધાર|આપવાના\s*બાકી|આપવા\s*આવવાના|આપવાના|રૂપિયાનો|baaki)/i.test(text)) {
+  // 5. Payment status & Trade Direction ("લેવાના છે" = Receivable Pending)
+  if (/(pending|બાકી|ઉધાર|લેવાના\s*છે|લેવાના|levana|આપવાના\s*બાકી|આપવા\s*આવવાના|આપવાના|રૂપિયાનો|baaki)/i.test(text)) {
     card.payment_status = "pending";
   } else if (/(paid|done|ચૂકવાઈ|મળી\s*ગયા)/i.test(text)) {
     card.payment_status = "paid";
@@ -94,12 +94,12 @@ export function fallbackExtract(text: string): TaskCard {
   }
 
   // 6. Task type voting
-  if (/(order|ઓર્ડર|મોકલવાના|બનાવવાનો|આવવાના)/i.test(text)) {
+  if (/(payment|પેમેન્ટ|ઉઘરાણી|લેવાના|levana|આપવાના|આપવા|pay)/i.test(text)) {
+    card.task_type = "payment_reminder";
+  } else if (/(order|ઓર્ડર|મોકલવાના|બનાવવાનો|આવવાના)/i.test(text)) {
     card.task_type = "order";
   } else if (/(deliver|ડિલિવરી|પોહચાડવા)/i.test(text)) {
     card.task_type = "delivery";
-  } else if (/(payment|પેમેન્ટ|ઉઘરાણી|આપવાના|આપવા|pay)/i.test(text)) {
-    card.task_type = "payment_reminder";
   } else if (/(call|ફોન|મળવા|યાદ\s*કરાવો|follow)/i.test(text)) {
     card.task_type = "follow_up";
   } else {
