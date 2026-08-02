@@ -1,0 +1,23 @@
+{
+  "total_records": 50,
+  "scores": {
+    "customer_name": 48,
+    "item": 39,
+    "quantity": 50,
+    "amount": 40,
+    "payment_status": 27,
+    "task_type": 40,
+    "due_date": 47
+  },
+  "accuracy": {
+    "customer_name": "96.0%",
+    "item": "78.0%",
+    "quantity": "100.0%",
+    "amount": "80.0%",
+    "payment_status": "54.0%",
+    "task_type": "80.0%",
+    "due_date": "94.0%",
+    "overall": "83.1%"
+  },
+  "timestamp": "2026-08-02T09:31:09.108Z"
+}
