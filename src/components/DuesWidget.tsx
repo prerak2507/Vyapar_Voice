@@ -13,62 +13,103 @@ export const DuesWidget: React.FC<DuesWidgetProps> = ({ history, uiLang = "gu" }
   const t = translations[uiLang];
   const [activeTab, setActiveTab] = useState<"summary" | "receivables" | "payables" | "received" | "invested">("summary");
 
-  // 1. Pending Receivable Dues (To Take Money From Customers)
-  const receivableItems = history.filter((h) => {
-    if (!h.card.amount) return false;
-    const text = (h.card.action + " " + h.inputText).toLowerCase();
-    // Exclude if already paid/received or paid back
-    if (h.card.payment_status === "paid" || /(મળી ગયા|ચૂકવાઈ|આપી દીધા|received|paid back)/i.test(text)) {
-      return false;
+  // Person-Wise Ledger Map
+  const personLedger: Record<
+    string,
+    {
+      name: string;
+      receivable: number;
+      received: number;
+      payable: number;
+      paidOut: number;
+      invested: number;
+      lastAction: string;
     }
-    return /(આપવા આવવાના|દેવા આવવાના|મળવાના|ઓર્ડર|ખાતામાં|ખોખો|khoko|pending|બાકી)/i.test(text);
-  });
+  > = {};
 
-  const totalReceivableDues = receivableItems.reduce(
-    (acc, curr) => acc + (curr.card.amount || 0),
-    0
-  );
+  history.forEach((h) => {
+    const rawName = (h.card.customer_name || "સામાન્ય વાપર્શક").trim();
+    if (!personLedger[rawName]) {
+      personLedger[rawName] = {
+        name: rawName,
+        receivable: 0,
+        received: 0,
+        payable: 0,
+        paidOut: 0,
+        invested: 0,
+        lastAction: h.card.action || "",
+      };
+    }
 
-  // 2. Pending Payable Dues (To Pay Money To Vendors)
-  const payableItems = history.filter((h) => {
     const text = (h.card.action + " " + h.inputText + " " + (h.card.notes || "")).toLowerCase();
-    if (/(આપી દીધા|ચૂકવી દીધા|paid back|settled)/i.test(text)) return false; // deducted once paid
-    return (
+    const amt = h.card.amount || 0;
+
+    // Check 1: Investment / Expense
+    if (/(રોકાણ|ઇન્વેસ્ટ|ખરીદી|વાપર્યા|માલ|invest|expense|purchase|spent)/i.test(text)) {
+      personLedger[rawName].invested += amt;
+    }
+
+    // Check 2: Payment Received from Customer (Deducts from Receivable)
+    if (h.card.payment_status === "paid" || /(મળી ગયા|મળ્યા|ચૂકવાઈ|આપી ગયા|received|payment done)/i.test(text)) {
+      personLedger[rawName].received += amt;
+    }
+    // Check 3: Receivable Dues (Money to collect from customer)
+    else if (/(આપવા આવવાના|દેવા આવવાના|મળવાના|ઓર્ડર|ખાતામાં|ખોખો|khoko|pending|બાકી)/i.test(text)) {
+      personLedger[rawName].receivable += amt;
+    }
+
+    // Check 4: Payment Paid Out to Vendor (Deducts from Payable)
+    if (/(આપી દીધા|ચૂકવી દીધા|paid back|settled)/i.test(text)) {
+      personLedger[rawName].paidOut += amt > 0 ? amt : 100_000;
+    }
+    // Check 5: Payable Dues (Money to pay to vendor)
+    else if (
       /(આપણે એમને|પાછો|પાછી|પેટી આપવાની|પાટી આપવાની|ચૂકવવા|we need to pay|vendor payable)/i.test(text) ||
       (h.card.notes && h.card.notes.includes("આપવાના"))
-    );
-  });
-
-  const totalPayableDues = payableItems.reduce((acc, curr) => {
-    const text = (curr.card.action + " " + curr.inputText + " " + (curr.card.notes || "")).toLowerCase();
-    if (text.includes("પેટી આપવાની") || text.includes("પાટી આપવાની")) {
-      return acc + 100_000;
+    ) {
+      const payableAmt = text.includes("પેટી આપવાની") || text.includes("પાટી આપવાની") ? 100_000 : amt;
+      personLedger[rawName].payable += payableAmt;
     }
-    return acc + (curr.card.amount || 0);
-  }, 0);
-
-  // 3. Received Payments (Got Money From Persons)
-  const receivedItems = history.filter((h) => {
-    if (!h.card.amount) return false;
-    const text = (h.card.action + " " + h.inputText).toLowerCase();
-    return h.card.payment_status === "paid" || /(મળી ગયા|મળ્યા|ચૂકવાઈ|received|payment done)/i.test(text);
   });
 
-  const totalReceivedAmount = receivedItems.reduce(
-    (acc, curr) => acc + (curr.card.amount || 0),
-    0
-  );
+  // Calculate Net Balances with Deductions
+  let totalNetReceivable = 0;
+  let totalNetPayable = 0;
+  let totalReceived = 0;
+  let totalInvested = 0;
 
-  // 4. Investments & Expenses (Where Money Was Used)
-  const investmentItems = history.filter((h) => {
-    const text = (h.card.action + " " + h.inputText).toLowerCase();
-    return /(રોકાણ|ઇન્વેસ્ટ|ખરીદી|વાપર્યા|માલ|invest|expense|purchase|spent)/i.test(text);
+  const receivableList: { name: string; netAmt: number; action: string }[] = [];
+  const payableList: { name: string; netAmt: number; action: string }[] = [];
+  const receivedList: { name: string; amt: number; action: string }[] = [];
+  const investedList: { name: string; amt: number; action: string }[] = [];
+
+  Object.values(personLedger).forEach((p) => {
+    // Net Receivable = Receivable - Received
+    const netRec = Math.max(0, p.receivable - p.received);
+    if (netRec > 0) {
+      totalNetReceivable += netRec;
+      receivableList.push({ name: p.name, netAmt: netRec, action: p.lastAction });
+    }
+
+    // Net Payable = Payable - PaidOut
+    const netPay = Math.max(0, p.payable - p.paidOut);
+    if (netPay > 0) {
+      totalNetPayable += netPay;
+      payableList.push({ name: p.name, netAmt: netPay, action: p.lastAction });
+    }
+
+    if (p.received > 0) {
+      totalReceived += p.received;
+      receivedList.push({ name: p.name, amt: p.received, action: p.lastAction });
+    }
+
+    if (p.invested > 0) {
+      totalInvested += p.invested;
+      investedList.push({ name: p.name, amt: p.invested, action: p.lastAction });
+    }
   });
 
-  const totalInvestedAmount = investmentItems.reduce(
-    (acc, curr) => acc + (curr.card.amount || 0),
-    0
-  );
+  const orderCount = history.filter((h) => h.card.task_type === "order").length;
 
   return (
     <div className="bg-slate-900/90 backdrop-blur-md border border-slate-800 rounded-2xl p-4 shadow-2xl space-y-4">
@@ -81,11 +122,14 @@ export const DuesWidget: React.FC<DuesWidgetProps> = ({ history, uiLang = "gu" }
             <p className="text-[11px] text-slate-400">{t.duesSub}</p>
           </div>
         </div>
+        <span className="text-[11px] text-slate-400 font-mono">
+          {orderCount} {uiLang === "en" ? "Orders" : uiLang === "hi" ? "ऑर्डर" : "ઓર્ડર"}
+        </span>
       </div>
 
       {/* Primary Metrics Grid */}
       <div className="grid grid-cols-2 gap-2.5">
-        {/* Receivable Dues Card (To Collect) */}
+        {/* Receivable Dues Card (To Collect - Net Deducted) */}
         <button
           type="button"
           onClick={() => setActiveTab("receivables")}
@@ -99,14 +143,14 @@ export const DuesWidget: React.FC<DuesWidgetProps> = ({ history, uiLang = "gu" }
             {uiLang === "en" ? "Receivable Dues" : uiLang === "hi" ? "लेने बाकी" : "લેવાના બાકી"}
           </span>
           <p className="text-base sm:text-lg font-bold font-mono text-emerald-300">
-            ₹{totalReceivableDues.toLocaleString("en-IN")}
+            ₹{totalNetReceivable.toLocaleString("en-IN")}
           </p>
           <p className="text-[10px] text-emerald-400/80">
-            {receivableItems.length} {uiLang === "en" ? "persons" : "વ્યક્તિઓ"}
+            {receivableList.length} {uiLang === "en" ? "persons pending" : "વ્યક્તિઓ બાકી"}
           </p>
         </button>
 
-        {/* Payable Dues Card (We Need to Pay) */}
+        {/* Payable Dues Card (We Need to Pay - Net Deducted) */}
         <button
           type="button"
           onClick={() => setActiveTab("payables")}
@@ -120,10 +164,10 @@ export const DuesWidget: React.FC<DuesWidgetProps> = ({ history, uiLang = "gu" }
             {uiLang === "en" ? "Payable Dues" : uiLang === "hi" ? "देने बाकी" : "આપણે આપવાના"}
           </span>
           <p className="text-base sm:text-lg font-bold font-mono text-rose-300">
-            ₹{totalPayableDues.toLocaleString("en-IN")}
+            ₹{totalNetPayable.toLocaleString("en-IN")}
           </p>
           <p className="text-[10px] text-rose-400/80">
-            {payableItems.length} {uiLang === "en" ? "vendors" : "વેપારીઓ"}
+            {payableList.length} {uiLang === "en" ? "vendors pending" : "વેપારીઓ બાકી"}
           </p>
         </button>
 
@@ -141,10 +185,10 @@ export const DuesWidget: React.FC<DuesWidgetProps> = ({ history, uiLang = "gu" }
             {uiLang === "en" ? "Payment Received" : uiLang === "hi" ? "प्राप्त भुगतान" : "મળેલ રકમ"}
           </span>
           <p className="text-base sm:text-lg font-bold font-mono text-blue-300">
-            ₹{totalReceivedAmount.toLocaleString("en-IN")}
+            ₹{totalReceived.toLocaleString("en-IN")}
           </p>
           <p className="text-[10px] text-blue-400/80">
-            {receivedItems.length} {uiLang === "en" ? "payments" : "પેમેન્ટ મળ્યા"}
+            {receivedList.length} {uiLang === "en" ? "received" : "પેમેન્ટ મળ્યા"}
           </p>
         </button>
 
@@ -162,10 +206,10 @@ export const DuesWidget: React.FC<DuesWidgetProps> = ({ history, uiLang = "gu" }
             {uiLang === "en" ? "Used / Invested" : uiLang === "hi" ? "इस्तेमाल / निवेश" : "રોકાણ / ખર્ચ"}
           </span>
           <p className="text-base sm:text-lg font-bold font-mono text-purple-300">
-            ₹{totalInvestedAmount.toLocaleString("en-IN")}
+            ₹{totalInvested.toLocaleString("en-IN")}
           </p>
           <p className="text-[10px] text-purple-400/80">
-            {investmentItems.length} {uiLang === "en" ? "purchases" : "ખરીદી / ખર્ચ"}
+            {investedList.length} {uiLang === "en" ? "purchases" : "ખરીદી / ખર્ચ"}
           </p>
         </button>
       </div>
@@ -185,22 +229,22 @@ export const DuesWidget: React.FC<DuesWidgetProps> = ({ history, uiLang = "gu" }
         {/* Detailed Item List */}
         <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
           {activeTab === "receivables" || activeTab === "summary" ? (
-            receivableItems.length === 0 ? (
-              <p className="text-xs text-slate-500 italic py-2 text-center">કોઈ બાકી લેવાના નથી</p>
+            receivableList.length === 0 ? (
+              <p className="text-xs text-emerald-400/80 italic py-2 text-center">બધા પેમેન્ટ મળી ગયા છે (કોઈ લેવાના બાકી નથી) ✅</p>
             ) : (
-              receivableItems.map((item) => (
+              receivableList.map((item, idx) => (
                 <div
-                  key={item.id}
+                  key={idx}
                   className="flex items-center justify-between bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-xs"
                 >
                   <div>
                     <span className="font-semibold text-slate-200 block">
-                      👤 {item.card.customer_name || "ગ્રાહક"}
+                      👤 {item.name}
                     </span>
-                    <span className="text-[10px] text-slate-500">{item.card.action}</span>
+                    <span className="text-[10px] text-slate-500">{item.action}</span>
                   </div>
                   <span className="font-mono text-emerald-400 font-bold">
-                    ₹{item.card.amount?.toLocaleString("en-IN")}
+                    ₹{item.netAmt.toLocaleString("en-IN")}
                   </span>
                 </div>
               ))
@@ -208,22 +252,22 @@ export const DuesWidget: React.FC<DuesWidgetProps> = ({ history, uiLang = "gu" }
           ) : null}
 
           {activeTab === "payables" ? (
-            payableItems.length === 0 ? (
-              <p className="text-xs text-slate-500 italic py-2 text-center">કોઈ ચૂકવવાના બાકી નથી</p>
+            payableList.length === 0 ? (
+              <p className="text-xs text-emerald-400/80 italic py-2 text-center">બધા વેપારીઓને ચૂકવાઈ ગયા છે (કોઈ આપવાના બાકી નથી) ✅</p>
             ) : (
-              payableItems.map((item) => (
+              payableList.map((item, idx) => (
                 <div
-                  key={item.id}
+                  key={idx}
                   className="flex items-center justify-between bg-slate-950 p-2.5 rounded-lg border border-rose-500/20 text-xs"
                 >
                   <div>
                     <span className="font-semibold text-slate-200 block">
-                      🏬 {item.card.customer_name || "વેપારી"}
+                      🏬 {item.name}
                     </span>
-                    <span className="text-[10px] text-slate-500">{item.card.action}</span>
+                    <span className="text-[10px] text-slate-500">{item.action}</span>
                   </div>
                   <span className="font-mono text-rose-400 font-bold">
-                    ₹{(item.card.notes && item.card.notes.includes("100,000") ? 100000 : item.card.amount)?.toLocaleString("en-IN")}
+                    ₹{item.netAmt.toLocaleString("en-IN")}
                   </span>
                 </div>
               ))
@@ -231,22 +275,22 @@ export const DuesWidget: React.FC<DuesWidgetProps> = ({ history, uiLang = "gu" }
           ) : null}
 
           {activeTab === "received" ? (
-            receivedItems.length === 0 ? (
+            receivedList.length === 0 ? (
               <p className="text-xs text-slate-500 italic py-2 text-center">કોઈ મળેલ પેમેન્ટ રેકોર્ડ નથી</p>
             ) : (
-              receivedItems.map((item) => (
+              receivedList.map((item, idx) => (
                 <div
-                  key={item.id}
+                  key={idx}
                   className="flex items-center justify-between bg-slate-950 p-2.5 rounded-lg border border-blue-500/20 text-xs"
                 >
                   <div>
                     <span className="font-semibold text-slate-200 block">
-                      📥 {item.card.customer_name || "ગ્રાહક"}
+                      📥 {item.name}
                     </span>
-                    <span className="text-[10px] text-blue-400 font-medium">પેમેન્ટ મળી ગયું ✓</span>
+                    <span className="text-[10px] text-blue-400 font-medium">પેમેન્ટ મળી ગયું (Deducted) ✓</span>
                   </div>
                   <span className="font-mono text-blue-300 font-bold">
-                    ₹{item.card.amount?.toLocaleString("en-IN")}
+                    ₹{item.amt.toLocaleString("en-IN")}
                   </span>
                 </div>
               ))
@@ -254,22 +298,22 @@ export const DuesWidget: React.FC<DuesWidgetProps> = ({ history, uiLang = "gu" }
           ) : null}
 
           {activeTab === "invested" ? (
-            investmentItems.length === 0 ? (
+            investedList.length === 0 ? (
               <p className="text-xs text-slate-500 italic py-2 text-center">કોઈ રોકાણ / ખર્ચ રેકોર્ડ નથી</p>
             ) : (
-              investmentItems.map((item) => (
+              investedList.map((item, idx) => (
                 <div
-                  key={item.id}
+                  key={idx}
                   className="flex items-center justify-between bg-slate-950 p-2.5 rounded-lg border border-purple-500/20 text-xs"
                 >
                   <div>
                     <span className="font-semibold text-slate-200 block">
-                      💼 {item.card.action || "માલ ખરીદી / રોકાણ"}
+                      💼 {item.action || "માલ ખરીદી / રોકાણ"}
                     </span>
-                    <span className="text-[10px] text-slate-500">{item.card.customer_name || "બિઝનેસ ઇન્વેસ્ટમેન્ટ"}</span>
+                    <span className="text-[10px] text-slate-500">{item.name}</span>
                   </div>
                   <span className="font-mono text-purple-300 font-bold">
-                    ₹{item.card.amount?.toLocaleString("en-IN")}
+                    ₹{item.amt.toLocaleString("en-IN")}
                   </span>
                 </div>
               ))
