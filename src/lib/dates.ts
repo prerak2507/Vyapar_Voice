@@ -38,40 +38,51 @@ export function resolveDueDate(raw: string, now = new Date()): string | null {
 
   const ref = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
-  // 1. Today: આજે, aaje, today
+  // 1. Full Explicit DD MM YYYY (e.g. "3 8 2026", "03/08/2026", "3-8-2026")
+  const fullDateMatch = normalized.match(/(\d{1,2})[\s/.-]+(\d{1,2})[\s/.-]+(\d{4})/);
+  if (fullDateMatch) {
+    const dayNum = parseInt(fullDateMatch[1], 10);
+    const monthNum = parseInt(fullDateMatch[2], 10) - 1;
+    const yearNum = parseInt(fullDateMatch[3], 10);
+    if (monthNum >= 0 && monthNum <= 11 && dayNum >= 1 && dayNum <= 31) {
+      return formatDateToISO(new Date(yearNum, monthNum, dayNum));
+    }
+  }
+
+  // 2. Today: આજે, aaje, today
   if (/\b(આજે|aaje|today)\b/i.test(normalized) || normalized.includes("આજે")) {
     return formatDateToISO(ref);
   }
 
-  // 2. Tomorrow: કાલે, kale, kal, tomorrow (Forward-looking assumption)
+  // 3. Tomorrow: કાલે, kale, kal, tomorrow
   if (/\b(કાલે|kale|kal|tomorrow)\b/i.test(normalized) || normalized.includes("કાલે")) {
     const tomorrow = new Date(ref);
     tomorrow.setDate(ref.getDate() + 1);
     return formatDateToISO(tomorrow);
   }
 
-  // 3. Day after tomorrow: પરમદિવસે, parmadivase
+  // 4. Day after tomorrow: પરમદિવસે, parmadivase
   if (normalized.includes("પરમદિવસે") || normalized.includes("parmadivase")) {
     const dayAfter = new Date(ref);
     dayAfter.setDate(ref.getDate() + 2);
     return formatDateToISO(dayAfter);
   }
 
-  // 4. Next week: આવતા અઠવાડિયે, next week
+  // 5. Next week: આવતા અઠવાડિયે, next week
   if (normalized.includes("આવતા અઠવાડિયે") || normalized.includes("next week")) {
     const nextWeek = new Date(ref);
     nextWeek.setDate(ref.getDate() + 7);
     return formatDateToISO(nextWeek);
   }
 
-  // 5. Next month: આવતા મહિને, next month
+  // 6. Next month: આવતા મહિને, next month
   if (normalized.includes("આવતા મહિને") || normalized.includes("next month")) {
     const nextMonth = new Date(ref);
     nextMonth.setMonth(ref.getMonth() + 1);
     return formatDateToISO(nextMonth);
   }
 
-  // 6. Specific weekdays: સોમવાર..રવિવાર or monday..sunday
+  // 7. Specific weekdays: સોમવાર..રવિવાર
   const weekdays: Record<string, number> = {
     સોમવાર: 1, monday: 1, mon: 1,
     મંગળવાર: 2, tuesday: 2, tue: 2,
@@ -86,14 +97,14 @@ export function resolveDueDate(raw: string, now = new Date()): string | null {
     if (normalized.includes(dayName)) {
       const currentDay = ref.getDay();
       let diff = targetDay - currentDay;
-      if (diff <= 0) diff += 7; // strictly future
+      if (diff <= 0) diff += 7;
       const targetDate = new Date(ref);
       targetDate.setDate(ref.getDate() + diff);
       return formatDateToISO(targetDate);
     }
   }
 
-  // 7. Day of month: (\d{1,2})\s*તારીખે
+  // 8. Day of month: (\d{1,2})\s*તારીખે
   const dateMatch = normalized.match(/(\d{1,2})\s*તારીખે/);
   if (dateMatch) {
     const dayNum = parseInt(dateMatch[1], 10);
@@ -106,7 +117,7 @@ export function resolveDueDate(raw: string, now = new Date()): string | null {
     }
   }
 
-  // 8. Explicit DD/MM format
+  // 9. Short DD/MM format (e.g. "3/8" or "03-08")
   const explicitMatch = normalized.match(/(\d{1,2})[/-](\d{1,2})/);
   if (explicitMatch) {
     const dayNum = parseInt(explicitMatch[1], 10);

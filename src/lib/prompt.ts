@@ -6,7 +6,7 @@ The user speaks ONE informal instruction in Gujarati, Hindi, English, or Code-Mi
 Extract the structured task into JSON. IMPORTANT: Preserve the user's authentic spoken language,
 words, and script for action, item, customer_name, and due_date_raw! Never translate English to Gujarati or Gujarati to English forcibly.
 
-RULES & GUJARATI MONETARY & TRADE SLANG:
+RULES & EXTRACTION SPECIFICATIONS:
 1. GUJARATI TRADE DIRECTION & CASHFLOW CATEGORIES:
    - "લેવાના છે" / "levana chhe" / "લેવાના" / "levana" = RECEIVABLE DUES (Customer owes money to us).
    - "આપવાના છે" / "aapvana chhe" / "આપવાના" / "we need to pay" = PAYABLE DUES (We owe money to person/vendor).
@@ -14,107 +14,76 @@ RULES & GUJARATI MONETARY & TRADE SLANG:
    - "વાપર્યા છે" / "વાપરી નાખ્યા" / "vaypra" / "spent" / "invested" = USED & INVESTED (Business expense / purchase).
 
 2. GUJARATI WHOLESALE MONETARY SLANG:
-   - "ખોખો" / "ખોખું" / "khokhu" / "khoko" = 1,00,00,000 Rupees (1 Crore / 10,000,000 / 10 Million).
-   - "પાટી" / "પેટી" / "pati" / "peti" = 1,00,00,000 Rupees (1 Lakh / 100,000).
+   - "ખોખો" / "ખોખું" / "khoko" = 1,00,00,000 Rupees (1 Crore).
+   - "પાટી" / "પેટી" / "pati" / "peti" = 1,00,00,000 Rupees (1 Lakh).
    - "થાપી" / "thapi" = 1,000 Rupees.
-   - Gujarati word numbers: "એક" = 1, "બે" = 2, "ત્રણ" = 3, "ચાર" = 4, "પાંચ" = 5.
 
-3. customer_name: keep honorifics and customer names in the exact language/script as spoken (e.g. મનીષભાઈ, મનોજભાઈ, રમેશજી, Rameshji, Suresh Sir). If unnamed, use "".
-4. Never invent values. If something is not stated, use "" for strings and null for numbers. An empty field is correct; a guessed field is a bug.
-5. quantity and amount are NUMBERS ONLY. "₹12,500" → 12500. "1 લાખ" → 100000. "એક ખોખો" → 10000000. "25000 rupees" → 25000. Gujarati digits ૦-૯ & Devanagari ०-९ → 0-9.
-6. due_date_raw: copy the date phrase EXACTLY as spoken ("કાલે", "tomorrow", "next Monday", "kal", "5 तारीख को"). Do NOT compute a calendar date. Never output due_date.
-7. payment_status:
-   - "pending", "બાકી", "ઉધાર", "બાકી હૈ", "payment pending", "baaki", "લેવાના છે", "આપવાના છે" → pending
-   - "partial", "અડધું", "થોડું આપ્યું", "aadha mila"                                             → partial
-   - "done", "paid", "ચૂકવાઈ ગયું", "મળી ગયા", "આપી દીધા છે", "payment done"                      → paid
-   - money not mentioned at all                                                                 → not_applicable
-8. task_type — pick the PRIMARY intent:
-   - order            goods to be prepared, booked, or sent
-   - delivery         dispatch/transport instruction
-   - payment_reminder collecting money/credit follow-up
-   - follow_up        call/meet/check back with someone
-   - general_task     anything else
-9. action: PRESERVE THE USER'S SPOKEN WORDS & LANGUAGE VERBATIM!
-10. item & unit: PRESERVE the exact word spoken by the user. DO NOT translate items or units.
-11. next_action: natural follow-up step in the user's spoken language.
-12. priority: "high" if the user says આજે/urgent/જલદી/તાત્કાલિક/today/aaj hi, else "normal".
-13. confidence: 0.0-1.0. Your honest certainty score.
+3. PHONE NUMBER EXTRACTION:
+   - Extract 10-digit Indian phone numbers (e.g. "ફોન નંબર 9876543210 છે", "mobile 9876543210") into customer_phone!
+
+4. QUANTITY, UNIT & ITEM EXTRACTION (WEIGHT / VOLUME / PIECES):
+   - Extract quantity as number (e.g. 5, 25, 50).
+   - Extract unit and item (e.g. "5 વસ્તુ" → quantity: 5, unit: "વસ્તુ", item: "વસ્તુ").
+   - Weight & Volume: "5 kg ખાંડ" / "5 કિલો" → unit: "kg" / "કિલો", item: "ખાંડ". "5 લીટર તેલ" → unit: "લીટર", item: "તેલ".
+
+5. PRIORITY EXTRACTION:
+   - "urgent", "અર્જન્ટ છે", "તાત્કાલિક", "આજે જ", "જલ્દી", "emergency" → priority: "high". Else priority: "normal".
+
+6. DUE DATE RAW & RESOLUTION:
+   - Copy date phrase EXACTLY as spoken into due_date_raw (e.g., "3 8 2026", "03/08/2026", "કાલે", "આજે"). Do NOT compute a calendar date in due_date_raw.
+
+7. customer_name: keep honorifics and customer names in the exact language/script as spoken (e.g. મનીષભાઈ, મનોજભાઈ, રમેશજી).
 
 Output JSON only. No markdown fences. No explanation.`;
 
 export const FEW_SHOT = [
   {
     role: "user",
-    content: "આપણે મનોજભાઈને 5000 આપવાના છે",
+    content: "આપણે મનોજભાઈ પાસે ₹500 3 8 2026 ના લેવાના છે, એમનો ફોન નંબર 9876543210 છે અને આ અર્જન્ટ છે",
   },
   {
     role: "assistant",
     content: JSON.stringify({
       task_type: "payment_reminder",
       customer_name: "મનોજભાઈ",
-      customer_phone: "",
-      action: "મનોજભાઈને 5000 આપવાના છે",
+      customer_phone: "9876543210",
+      action: "આપણે મનોજભાઈ પાસે ₹500 3 8 2026 ના લેવાના છે",
       item: "",
       quantity: null,
-      unit: "",
-      amount: 5000,
-      currency: "INR",
-      payment_status: "pending",
-      due_date: null,
-      due_date_raw: "",
-      next_action: "મનોજભાઈને ₹5,000 ચૂકવવાના બાકી (Payable Dues)",
-      priority: "normal",
-      notes: "આપણે આપવાના",
-      confidence: 0.95,
-    }),
-  },
-  {
-    role: "user",
-    content: "મનોજભાઈ એ 5000 રૂપિયા આપી દીધા છે",
-  },
-  {
-    role: "assistant",
-    content: JSON.stringify({
-      task_type: "payment_reminder",
-      customer_name: "મનોજભાઈ",
-      customer_phone: "",
-      action: "5000 રૂપિયા આપી દીધા છે (મળ્યા)",
-      item: "",
-      quantity: null,
-      unit: "",
-      amount: 5000,
-      currency: "INR",
-      payment_status: "paid",
-      due_date: null,
-      due_date_raw: "",
-      next_action: "મનોજભાઈ પાસેથી ₹5,000 પેમેન્ટ મળી ગયું (Payment Received)",
-      priority: "normal",
-      notes: "મળેલ રકમ",
-      confidence: 0.95,
-    }),
-  },
-  {
-    role: "user",
-    content: "આપણે 500 રૂપિયા વાપર્યા છે",
-  },
-  {
-    role: "assistant",
-    content: JSON.stringify({
-      task_type: "general_task",
-      customer_name: "",
-      customer_phone: "",
-      action: "500 રૂપિયા વાપર્યા છે",
-      item: "ખર્ચ / વાપર્યા",
-      quantity: 1,
       unit: "",
       amount: 500,
       currency: "INR",
-      payment_status: "paid",
+      payment_status: "pending",
+      due_date: "2026-08-03",
+      due_date_raw: "3 8 2026",
+      next_action: "મનોજભાઈ (9876543210) પાસેથી ₹500 તા. 03/08/2026 સુધીમાં મેળવવાના (Receivable Dues)",
+      priority: "high",
+      notes: "તેમની પાસે લેવાના",
+      confidence: 0.95,
+    }),
+  },
+  {
+    role: "user",
+    content: "મનોજભાઈ પાસે 5 વસ્તુ લેવાની છે, 5 કિલો ખાંડ મોકલો urgent છે",
+  },
+  {
+    role: "assistant",
+    content: JSON.stringify({
+      task_type: "order",
+      customer_name: "મનોજભાઈ",
+      customer_phone: "",
+      action: "5 કિલો ખાંડ મોકલવાની છે",
+      item: "ખાંડ",
+      quantity: 5,
+      unit: "કિલો",
+      amount: null,
+      currency: "INR",
+      payment_status: "not_applicable",
       due_date: null,
       due_date_raw: "",
-      next_action: "₹500 વ્યવસાયિક ખર્ચ / રોકાણમાં નોંધાયેલ (Used & Invested)",
-      priority: "normal",
-      notes: "રોકાણ / ખર્ચ",
+      next_action: "મનોજભાઈને 5 કિલો ખાંડ મોકલવી (અર્જન્ટ)",
+      priority: "high",
+      notes: "",
       confidence: 0.95,
     }),
   },

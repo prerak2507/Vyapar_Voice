@@ -31,10 +31,10 @@ export function fallbackExtract(text: string): TaskCard {
     const num = parseFloat(thapiMatch[1]) || 1;
     card.amount = num * 1_000; // 1 Thousand = ₹1,000
   } else {
-    // Robust number matching for 5000, 5,000, ₹5000, 5000 રૂપિયા
+    // Robust monetary extraction: ₹5000, 5000 રૂપિયા, 5000 rs, 5000 3 8 2026
     const explicitRupeeMatch = normalizedText.match(/₹\s*([\d,]+(?:\.\d+)?)/);
     const wordRupeeMatch = normalizedText.match(/([\d,]+)\s*(?:રૂપિયા|રૂપિયાનો|રૂપિયાની|rs|rupees|rupiya)/i);
-    const standaloneNumMatch = normalizedText.match(/(?:આપવાના|લેવાના|ચૂકવવા|₹|\b)?\s*([\d,]{3,10})/i);
+    const moneyContextMatch = normalizedText.match(/(?:પાસે|પાસેથી|પાછળ|₹)?\s*([\d,]{3,9})\s*(?:રૂપિયા|રૂપિયાનો|ના\s*લેવાના|ના\s*આપવાના|લેવાના|આપવાના|₹)/i);
 
     if (explicitRupeeMatch) {
       const rawAmt = explicitRupeeMatch[1].replaceAll(",", "");
@@ -42,8 +42,8 @@ export function fallbackExtract(text: string): TaskCard {
     } else if (wordRupeeMatch) {
       const rawAmt = wordRupeeMatch[1].replaceAll(",", "");
       card.amount = Number(rawAmt) || null;
-    } else if (standaloneNumMatch) {
-      const rawAmt = standaloneNumMatch[1].replaceAll(",", "");
+    } else if (moneyContextMatch) {
+      const rawAmt = moneyContextMatch[1].replaceAll(",", "");
       card.amount = Number(rawAmt) || null;
     } else {
       const lakhMatch = normalizedText.match(/(\d+(?:\.\d+)?)\s*લાખ/);
@@ -58,32 +58,50 @@ export function fallbackExtract(text: string): TaskCard {
     }
   }
 
-  // 2. Quantity + Unit
-  const qtyMatch = normalizedText.match(/(\d+)\s*(box|બોક્સ|kg|કિલો|નંગ|pcs|piece)/i);
-  if (qtyMatch) {
-    card.quantity = Number(qtyMatch[1]);
-    card.unit = qtyMatch[2];
-    card.item = qtyMatch[2];
+  // 2. Phone Number Extraction (10-digit Indian phone numbers starting with 6-9)
+  const phoneMatch = text.match(/(?:નંબર|મોબાઈલ|ફોન|mobile|phone)?\s*([6-9]\d{9})\b/i);
+  if (phoneMatch) {
+    card.customer_phone = phoneMatch[1];
+  }
+
+  // 3. Quantity + Unit + Item Extraction (Weight/Volume/Pieces: vastu, kg, kilo, liter, box, nag)
+  const qtyUnitMatch = normalizedText.match(/(\d+)\s*(vastu|વસ્તુ|kg|કિલો|kilo|કિલોગ્રામ|liter|લીટર|litre|ton|ટન|box|બોક્સ|નંગ|pcs|piece|ગોણી|bag)/i);
+  if (qtyUnitMatch) {
+    card.quantity = Number(qtyUnitMatch[1]);
+    card.unit = qtyUnitMatch[2];
+    card.item = qtyUnitMatch[2];
   } else if (patiMatch && !khokoMatch) {
     card.quantity = 1;
     card.unit = "પેટી";
     card.item = "પેટી";
   }
 
-  // 3. Customer name
+  // 4. Customer Name Extraction
   const nameMatch = text.match(/([઀-૿a-zA-Z]+(?:ભાઈ|બેન|સાહેબ|જી|ji|sir))/i);
   if (nameMatch) {
     card.customer_name = nameMatch[1];
   }
 
-  // 4. Due date raw & resolved
-  const dateMatch = text.match(/(આજે|કાલે|kal|aaje|tomorrow|परसों|પરમદિવસે|આવતા\s*[઀-૿a-zA-Z]+|સોમવાર|મંગળવાર|બુધવાર|ગુરુવાર|શુક્રવાર|શનિવાર|રવિવાર)/i);
-  if (dateMatch) {
-    card.due_date_raw = dateMatch[1];
+  // 5. Priority Extraction (urgent, તાત્કાલિક, અર્જન્ટ, આજે જ)
+  if (/(urgent|અર્જન્ટ|તાત્કાલિક|આજે\s*જ|જલ્દી|emergency)/i.test(text)) {
+    card.priority = "high";
+  } else {
+    card.priority = "normal";
+  }
+
+  // 6. Due Date Raw & ISO Resolution (Support "3 8 2026", "3/8/2026", "3-8-2026", "કાલે", "આજે")
+  const numericDateMatch = normalizedText.match(/(\d{1,2}[\s/.-]+\d{1,2}[\s/.-]+\d{4}|\d{1,2}[\s/.-]+\d{1,2})/);
+  const relativeDateMatch = text.match(/(આજે|કાલે|kal|aaje|tomorrow|પરસો|પરમદિવસે|આવતા\s*[઀-૿a-zA-Z]+|સોમવાર|મંગળવાર|બુધવાર|ગુરુવાર|શુક્રવાર|શનિવાર|રવિવાર)/i);
+
+  if (numericDateMatch) {
+    card.due_date_raw = numericDateMatch[1];
+    card.due_date = resolveDueDate(card.due_date_raw);
+  } else if (relativeDateMatch) {
+    card.due_date_raw = relativeDateMatch[1];
     card.due_date = resolveDueDate(card.due_date_raw);
   }
 
-  // 5. Payment status & Trade Direction ("લેવાના છે" = Receivable Pending, "આપવાના છે" = Payable Pending)
+  // 7. Payment status & Trade Direction ("લેવાના છે" = Receivable Pending, "આપવાના છે" = Payable Pending)
   const isPayable = /(આપણે આપવાના|આપવાના છે|આપવાના|આપવા પડશે|આપણે એમને|we need to pay|pay him)/i.test(text);
   const isReceivable = /(લેવાના છે|લેવાના|levana|આપવા આવવાના|દેવા આવવાના|મળવાના)/i.test(text);
 
@@ -101,7 +119,7 @@ export function fallbackExtract(text: string): TaskCard {
     card.payment_status = "not_applicable";
   }
 
-  // 6. Task type voting
+  // 8. Task type voting
   if (/(payment|પેમેન્ટ|ઉઘરાણી|લેવાના|levana|આપવાના|આપવા|pay)/i.test(text)) {
     card.task_type = "payment_reminder";
   } else if (/(order|ઓર્ડર|મોકલવાના|બનાવવાનો|આવવાના)/i.test(text)) {
@@ -114,7 +132,7 @@ export function fallbackExtract(text: string): TaskCard {
     card.task_type = "general_task";
   }
 
-  // 7. Next Action generation
+  // 9. Next Action generation
   if (card.customer_name && card.amount) {
     card.next_action = isPayable
       ? `${card.customer_name}ને ₹${card.amount.toLocaleString("en-IN")} ચૂકવવાના (Payable Dues)`
@@ -131,13 +149,11 @@ export function fallbackExtract(text: string): TaskCard {
 export function fallbackExtractBatch(text: string): TaskCard[] {
   if (!text || typeof text !== "string") return [fallbackExtract(text)];
 
-  // Split multi-customer instructions by connectors (અને, તથા, અને પછી), punctuation, or when a new customer name appears
   let rawSegments = text
     .split(/(?:\r?\n|;|\.|\bઅને\b|\bતથા\b|\bઅને\s+પછી\b|,)/i)
     .map((s) => s.trim())
     .filter((s) => s.length > 2);
 
-  // If connectors weren't explicit, split by customer name matches
   if (rawSegments.length <= 1) {
     const customerMatches = Array.from(text.matchAll(/([઀-૿a-zA-Z]+(?:ભાઈ|બેન|સાહેબ|જી|ji|sir))/gi));
     if (customerMatches.length > 1) {
