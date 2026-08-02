@@ -26,6 +26,7 @@ export default function Home() {
   const [uiLang, setUiLang] = useState<UILanguage>("gu");
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [slangTerms, setSlangTerms] = useState<CustomSlangTerm[]>(DEFAULT_SLANG_TERMS);
+  const [batchNotice, setBatchNotice] = useState<string | null>(null);
 
   const t = translations[uiLang];
   const isLight = theme === "light";
@@ -90,6 +91,7 @@ export default function Home() {
     if (!textToExtract) return;
 
     setIsExtracting(true);
+    setBatchNotice(null);
 
     try {
       const res = await fetch("/api/extract", {
@@ -102,19 +104,36 @@ export default function Home() {
       });
 
       if (res.ok) {
-        const data: TaskCardType = await res.json();
-        setCard(data);
+        const payload = await res.json();
+        const extractedCards: TaskCardType[] = payload.cards || [payload];
+        const isBatch: boolean = payload.isBatch || extractedCards.length > 1;
 
-        const newEntry: HistoryEntry = {
-          id: Date.now().toString(),
-          timestamp: new Date().toLocaleTimeString("en-IN", {
-            hour: "2-digit",
-            minute: "2-digit",
-          }),
-          card: data,
-          inputText: textToExtract,
-        };
-        setHistory((prev) => [newEntry, ...prev.slice(0, 49)]);
+        if (extractedCards.length > 0) {
+          setCard(extractedCards[0]);
+
+          const newEntries: HistoryEntry[] = extractedCards.map((c, index) => ({
+            id: (Date.now() + index).toString(),
+            timestamp: new Date().toLocaleTimeString("en-IN", {
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+            card: c,
+            inputText: textToExtract,
+          }));
+
+          setHistory((prev) => [...newEntries, ...prev].slice(0, 50));
+
+          if (isBatch && extractedCards.length > 1) {
+            setBatchNotice(
+              uiLang === "en"
+                ? `⚡ Burst Mode: Split into ${extractedCards.length} separate customer cards!`
+                : uiLang === "hi"
+                ? `⚡ बर्स्ट मोड: ${extractedCards.length} अलग-अलग ग्राहक कार्ड में विभाजित!`
+                : `⚡ બર્સ્ટ મોડ: ${extractedCards.length} અલગ-અલગ ગ્રાહક કાર્ડમાં વિભાજિત!`
+            );
+            setTimeout(() => setBatchNotice(null), 6000);
+          }
+        }
       }
     } catch (err) {
       console.error("Extraction error:", err);
@@ -186,6 +205,9 @@ export default function Home() {
                 <span className="text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-full font-mono font-semibold">
                   Gemma 4
                 </span>
+                <span className="text-[11px] bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/30 px-2 py-0.5 rounded-full font-mono font-semibold hidden md:inline">
+                  ⚡ Multi-Customer Burst Mode
+                </span>
               </div>
               <p className={`text-xs hidden sm:block ${isLight ? "text-slate-600" : "text-slate-400"}`}>
                 {t.appSubtitle}
@@ -193,7 +215,7 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Header Controls: Learn Slang, Theme Toggle, Language Switcher, History Toggle, Ollama Status */}
+          {/* Header Controls */}
           <div className="flex items-center gap-2 flex-wrap">
             {/* Learn Slang Dictionary Button */}
             <button
@@ -290,6 +312,14 @@ export default function Home() {
 
       {/* Main Dashboard Grid */}
       <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+        {/* Multi-Customer Batch Mode Toast Banner */}
+        {batchNotice && (
+          <div className="mb-4 p-3 rounded-xl bg-purple-500/20 border border-purple-500/50 text-purple-800 dark:text-purple-200 text-xs font-bold flex items-center justify-between shadow-lg animate-bounce">
+            <span>{batchNotice}</span>
+            <button type="button" onClick={() => setBatchNotice(null)} className="text-sm px-2">✕</button>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Optional Left Column: Task History Sidebar */}
           {showHistory && (
@@ -400,7 +430,7 @@ export default function Home() {
             VyaparVoice — Powered by Gemma 4 via Ollama local on-device inference.
           </p>
           <p className="text-[11px] opacity-80">
-            Offline-Capable • Zero Per-Call Cost • Adaptive Merchant Terminology Learning
+            Multi-Customer Burst Mode • Offline-Capable • Zero Per-Call Cost • Adaptive Merchant Terminology
           </p>
         </div>
       </footer>

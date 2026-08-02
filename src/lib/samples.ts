@@ -20,26 +20,26 @@ export const SAMPLE_CHIPS: SampleChip[] = [
   },
   {
     id: 3,
+    label: "⚡ મલ્ટી-ગ્રાહક બેચ (Burst Mode)",
+    text: "મનોજભાઈને 25 box મોકલવાના છે, રમેશભાઈનું ₹50,000 પેમેન્ટ pending છે, ગીતાબેનને કાલે ડિલિવરી કરવાની છે",
+    tag: "Multi-Customer Burst",
+  },
+  {
+    id: 4,
     label: "Geetaben - Delivery",
     text: "Kal Geetaben ne 10 kg sugar deliver karvanu che, payment done.",
     tag: "Romanised Delivery",
   },
   {
-    id: 4,
+    id: 5,
     label: "વિપુલભાઈ - Pickup",
     text: "આવતા સોમવારે નવો order pickup કરવાનો છે વિપુલભાઈ પાસેથી.",
     tag: "Relative Date",
   },
   {
-    id: 5,
+    id: 6,
     label: "૫૦ નંગ પેટી - 1 લાખ",
     text: "૫૦ નંગ પેટી પરમદિવસે મોકલવાની છે, બિલ ₹1 લાખ.",
     tag: "Gujarati Digits + Lakh",
-  },
-  {
-    id: 6,
-    label: "Suresh Sir - Follow Up",
-    text: "Suresh sir ne call karvano che next week, deal follow up.",
-    tag: "Follow Up Call",
   },
 ];

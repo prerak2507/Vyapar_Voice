@@ -117,3 +117,25 @@ export function fallbackExtract(text: string): TaskCard {
 
   return card;
 }
+
+export function fallbackExtractBatch(text: string): TaskCard[] {
+  if (!text || typeof text !== "string") return [fallbackExtract(text)];
+
+  // Split multi-customer instructions by punctuation (., ;, \n), connectors (અને, તથા, અને પછી), or commas
+  const rawSegments = text
+    .split(/(?:\r?\n|;|\.|\bઅને\b|\bતથા\b|\bઅને\s+પછી\b|,)/i)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 2);
+
+  if (rawSegments.length <= 1) {
+    return [fallbackExtract(text)];
+  }
+
+  const cards: TaskCard[] = [];
+  for (const seg of rawSegments) {
+    const c = fallbackExtract(seg);
+    cards.push(c);
+  }
+
+  return cards.length > 0 ? cards : [fallbackExtract(text)];
+}
